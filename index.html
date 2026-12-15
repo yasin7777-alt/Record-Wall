@@ -160,8 +160,8 @@
     [data-view="returning"] #disc { transition: transform .22s ease-in-out; }
     .vinyl { position: absolute; display: block; inset: 0; border-radius: 50%; background: radial-gradient(closest-side,#090809 0 29%,#242327 29.3%,#050507 30%,#0000 32% 94%,#020204 96%,#2d2c30 98%, #050406 99.5%), repeating-radial-gradient(closest-side, #0000 0 .72px,#08080a55 1px,#ffffff12 1.36px,#0000 1.65px), repeating-radial-gradient(closest-side,#0000 0 17px,#0202039e 17.8px, #fff1 18.4px,#0000 19px), conic-gradient(from 35deg,#08070a,#171619 5%,#414043 9%,#131215 14%, #09090c 32%,#111014 49%,#323134 59%,#101014 65%,#070709 82%, #121215 93%,#08070a); box-shadow: inset 0 0 2px 1px #000b; animation: spin 1.8s linear infinite paused; }
     .vinyl .label { inset: 36.7%; }
-    .vinyl .label img { inset: 16%; width: 68%; height: 68%; border-radius: 2px; }
-    .vinyl .label::after { z-index: 2; background: #eeeef2; box-shadow: inset 1px 1px 1px #0008, 0 0 0 .6px #0008; }
+    .vinyl .label img { inset: 0; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+    .vinyl .label::after { z-index: 2; background: #08090b; box-shadow: inset 1px 1px 1px #0008, 0 0 0 .6px #0008; }
     .vinyl .label-no { font-size: 8px; }
     .vinyl .label-no::after { height: .65px; }
     #arm { position: absolute; pointer-events: none; top: 19px; left: 241px; opacity: 0; z-index: 3; filter: drop-shadow(1px 2px 1px #12112128); }
