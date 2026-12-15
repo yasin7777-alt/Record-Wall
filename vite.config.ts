@@ -2,12 +2,14 @@ import { defineConfig } from 'vite'
 import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 
-// Packaging only. The app itself runs directly from index.html, without Vite.
+// Package every audio track and artwork file into the static site.
 const folders = ['audio', 'artwork']
 function fileNames() {
-  return folders.filter(folder => existsSync(folder)).flatMap(folder => readdirSync(folder, { withFileTypes: true })
-    .filter(f => f.isFile() && /^0[1-7]-[a-z0-9-]+\.[a-z0-9]+$/i.test(f.name))
-    .map(f => folder + '/' + f.name))
+  return folders.filter(folder => existsSync(folder)).flatMap(folder =>
+    readdirSync(folder, { withFileTypes: true })
+      .filter(file => file.isFile() && !file.name.startsWith('.'))
+      .map(file => folder + '/' + file.name)
+  )
 }
 
 export default defineConfig({
