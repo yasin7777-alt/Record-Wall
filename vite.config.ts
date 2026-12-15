@@ -11,6 +11,7 @@ function fileNames() {
 }
 
 export default defineConfig({
+  base: '/Record-Wall/',
   plugins: [{
     name: 'record-wall-folders',
     transformIndexHtml(html) {
