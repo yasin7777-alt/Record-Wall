@@ -1,0 +1,1192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<link rel="icon" href="favicon.svg" type="image/svg+xml" />
+<title>Record Wall</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  /* ============ Record Wall — single-file vanilla app (see spec §§1–11) ============ */
+  :root{
+    --ink:#17181c;
+    --ink-46:rgba(23,24,28,.46);
+    --ink-55:rgba(23,24,28,.55);
+    --ink-14:rgba(23,24,28,.14);
+    --ink-10:rgba(23,24,28,.10);
+    --page-bg:#e9e9ec;
+    --cream:#f6f3ec;
+    --ease:cubic-bezier(.2,.8,.2,1);
+    --wall-x:240px; --wall-y:62px; --wall-w:1025px; --wall-cx:752px;
+    --font-ui:"Manrope","Helvetica Neue",Arial,sans-serif;
+    --font-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  }
+  html,body{height:100%;}
+  body{
+    margin:0; overflow:hidden; background:var(--page-bg);
+    font-family:var(--font-ui); color:var(--ink);
+    -webkit-font-smoothing:antialiased; user-select:none; -webkit-user-select:none;
+  }
+  button{font-family:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer;}
+  button:focus{outline:none;}
+  button:focus-visible, [tabindex]:focus-visible, input:focus-visible{
+    outline:2px solid var(--ink); outline-offset:2px;
+  }
+  img{-webkit-user-drag:none; user-select:none;}
+
+  /* ---------- Scene / 1600×893 canvas (spec §2) ---------- */
+  .stage{
+    position:absolute; left:50%; top:50%; width:1600px; height:893px;
+    transform:translate(-50%,-50%); transform-origin:center center;
+    overflow:hidden; background:linear-gradient(#f5f5f7,#ececf0);
+  }
+  .room{position:absolute; inset:0; width:1600px; height:893px; object-fit:cover; pointer-events:none; z-index:0;}
+
+  /* ---------- Header (spec §3) ---------- */
+  .wall-header{
+    position:absolute; left:268px; top:84px; width:969px; z-index:20;
+    display:flex; justify-content:space-between; align-items:flex-start;
+  }
+  .user-block{display:flex; align-items:center; gap:10px;}
+  .avatar{
+    width:34px; height:34px; border-radius:50%; overflow:hidden; flex:none;
+    background:#d9d9df; display:grid; place-items:center; position:relative;
+    font-size:13px; font-weight:800; color:var(--ink-55);
+    box-shadow:0 0 0 1px rgba(23,24,28,.08);
+  }
+  .avatar img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
+  .user-name{font-size:16px; font-weight:500; line-height:1.15;}
+  .logout{font-size:10px; color:var(--ink-46); line-height:1.3; text-align:left; padding:0;}
+  .logout:hover{color:var(--ink);}
+  .head-right{display:flex; align-items:center; gap:14px;}
+  .weather{display:flex; align-items:center; gap:7px;}
+  .weather svg{width:22px; height:22px; flex:none;}
+  .weather .temp{font-size:13px; font-weight:600; line-height:1.2;}
+  .weather .cond{font-size:8.5px; color:var(--ink-46); line-height:1.2;}
+  .clock-block{text-align:right;}
+  .clock{font-size:13px; font-weight:600; line-height:1.2; font-variant-numeric:tabular-nums;}
+  .clock-date{font-size:8.5px; color:var(--ink-46); line-height:1.2;}
+  .bell-sep{width:1px; height:22px; background:var(--ink-14);}
+  .bell-btn{display:grid; place-items:center; width:26px; height:26px; border-radius:50%;}
+  .bell-btn:hover{background:rgba(23,24,28,.06);}
+  .bell-btn svg{width:17px; height:17px;}
+
+  /* ---------- View toggle (spec §3) ---------- */
+  .view-toggle{
+    position:absolute; left:752px; top:88px; transform:translateX(-50%); z-index:21;
+    display:flex; border:1px solid rgba(23,24,28,.30); border-radius:3px; overflow:hidden;
+    background:rgba(255,255,255,.55); backdrop-filter:blur(6px); -webkit-backdrop-filter:blur(6px);
+  }
+  .view-toggle button{
+    font-family:var(--font-mono); font-size:9px; text-transform:uppercase; letter-spacing:.08em;
+    padding:5px 13px; line-height:1.4; color:var(--ink);
+    transition:background .25s var(--ease), color .25s var(--ease);
+  }
+  .view-toggle button.active{background:var(--ink); color:#fff;}
+
+  /* ---------- Covers row (spec §4) ---------- */
+  .covers-viewport{
+    position:absolute; left:240px; top:220px; width:1025px; height:250px; z-index:5;
+    transition:opacity .45s var(--ease), transform .45s var(--ease);
+  }
+  .stage.record-out .covers-viewport{opacity:0; transform:translateY(18px); pointer-events:none;}
+  .covers-row{
+    display:flex; align-items:center; height:196px; padding-top:4px;
+    transition:transform .7s var(--ease); cursor:grab; touch-action:none; will-change:transform;
+  }
+  .covers-row.no-trans{transition:none;}
+  .covers-row.dragging{cursor:grabbing; transition:none;}
+  .cover{
+    position:relative; flex:none; width:120px; height:120px; margin:0 4.5px; border-radius:4px;
+    transition:transform .6s var(--ease), margin .6s var(--ease);
+  }
+  .cover .art, .cover img.art-img{
+    position:absolute; inset:0; width:100%; height:100%; border-radius:4px; overflow:hidden;
+    box-shadow:0 14px 26px -14px rgba(109,84,165,.55);
+  }
+  .cover img.art-img{object-fit:cover; display:block;}
+  .cover.focused{transform:scale(1.3); margin:0 26.5px; z-index:2;}
+  .covers-caption{
+    position:absolute; left:50%; bottom:4px; transform:translateX(-50%); width:320px;
+    text-align:center; pointer-events:none; transition:opacity .3s var(--ease);
+  }
+  .covers-caption .cap-artist{font-size:11px; font-weight:600; line-height:1.35;}
+  .covers-caption .cap-title{font-size:10px; color:var(--ink-55); line-height:1.35;}
+
+  /* Placeholder artwork shown ONLY while the supplied file is absent (spec §11 graceful handling).
+     Clearly labelled missing — never presented as the original cover (§5.8). */
+  .art{display:grid; place-items:center;}
+  .art .art-idx{
+    font-family:var(--font-mono); font-weight:500; letter-spacing:.06em;
+    width:44%; aspect-ratio:1; border:1px solid rgba(255,255,255,.5); border-radius:50%;
+    display:grid; place-items:center; font-size:15px; color:rgba(255,255,255,.92);
+  }
+  .art.sleeve-art .art-idx{font-size:44px;}
+  .art .art-missing{
+    position:absolute; left:6px; right:6px; bottom:6px; text-align:center;
+    font-family:var(--font-mono); font-size:6.5px; letter-spacing:.1em; text-transform:uppercase;
+    color:rgba(255,255,255,.85); background:rgba(23,24,28,.45); border-radius:3px; padding:3px 4px;
+  }
+  .art.light .art-idx{border-color:rgba(23,24,28,.35); color:rgba(23,24,28,.75);}
+  .art.light .art-missing{color:#fff;}
+  .art-1{background:radial-gradient(circle at 50% 34%, #eec27d 0 16%, transparent 42%), linear-gradient(165deg,#2e2013,#b88b45 58%,#e3b96e);}
+  .art-2{background:radial-gradient(ellipse at 30% 30%, rgba(160,180,220,.35), transparent 55%), radial-gradient(ellipse at 72% 38%, rgba(140,165,210,.28), transparent 55%), linear-gradient(170deg,#101d33,#263b61 60%,#0a1424);}
+  .art-3{background:radial-gradient(circle at 22% 30%, rgba(255,214,150,.5) 0 2%, transparent 8%), radial-gradient(circle at 78% 36%, rgba(255,214,150,.42) 0 2%, transparent 8%), linear-gradient(170deg,#2c3540,#78818b 65%,#39424c);}
+  .art-4{background:radial-gradient(circle at 68% 62%, rgba(216,164,65,.5) 0 12%, transparent 34%), linear-gradient(150deg,#17090c,#8b3038 60%,#2b1113);}
+  .art-5{background:radial-gradient(circle at 74% 24%, #e8ecf6 0 7%, rgba(232,236,246,.35) 12%, transparent 26%), linear-gradient(170deg,#070b1d,#303b67 60%,#05070f);}
+  .art-6{background:linear-gradient(160deg,#f6e7d7,#d6b8a1 60%,#ecd9c8);}
+  .art-7{background:radial-gradient(circle at 50% 60%, #f2c078 0 18%, transparent 48%), linear-gradient(165deg,#5a3418,#bd7545 60%,#dfa05e);}
+
+  /* ---------- Hint (spec §3) ---------- */
+  .hint{
+    position:absolute; left:752px; top:526px; transform:translateX(-50%); z-index:4;
+    font-family:var(--font-mono); font-size:9px; text-transform:uppercase; letter-spacing:.14em;
+    color:var(--ink-46); white-space:nowrap; transition:opacity .3s var(--ease);
+  }
+  .stage.record-out .hint{opacity:0; pointer-events:none;}
+
+  /* ---------- Shelf + spines (spec §6) ---------- */
+  .shelf{position:absolute; left:688px; top:558px; width:128px; height:111px; z-index:6;}
+  .shelf::after{
+    content:""; position:absolute; left:-8px; right:-8px; bottom:-8px; height:16px;
+    background:radial-gradient(ellipse at center, rgba(23,24,28,.30), transparent 70%);
+    filter:blur(3px); pointer-events:none;
+  }
+  .spine{
+    position:absolute; bottom:0; width:17.4px; border-radius:2px 2px 0 0;
+    color:var(--spine-ink);
+    background:linear-gradient(90deg, rgba(255,255,255,.22), rgba(255,255,255,0) 26%, rgba(0,0,0,0) 76%, rgba(0,0,0,.30)), var(--spine-c);
+    transform:rotate(var(--lean)); transform-origin:50% 100%;
+    transition:transform .35s var(--ease), filter .35s var(--ease);
+    box-shadow:inset 0 0 0 1px rgba(23,24,28,.06);
+  }
+  .spine:hover, .spine:focus-visible{transform:translateY(-12px) rotate(var(--lean));}
+  .stage.record-out .spine.selected{transform:translateY(-34px) rotate(var(--lean)); filter:brightness(.86);}
+  .spine-label{
+    position:absolute; left:50%; top:50%;
+    transform:translate(-50%,-50%) rotate(-90deg);
+    display:flex; align-items:baseline; gap:3px; white-space:nowrap; pointer-events:none;
+  }
+  .spine-title{font-family:var(--font-ui); font-weight:800; font-size:6.6px; letter-spacing:.01em; text-transform:uppercase;}
+  .spine-artist{font-family:var(--font-mono); font-weight:500; font-size:5.2px; opacity:.78; text-transform:uppercase;}
+  .spine-glyph{
+    position:absolute; left:50%; bottom:4px; transform:translateX(-50%);
+    width:7px; height:7px; border:1px solid currentColor; border-radius:50%; pointer-events:none;
+  }
+  .spine-glyph::after{
+    content:""; position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:2px; height:2px; border-radius:50%; background:currentColor;
+  }
+  .spine-tip{
+    position:absolute; left:50%; bottom:calc(100% + 8px); transform:translate(-50%,4px);
+    background:var(--ink); color:#fff; border-radius:4px; padding:5px 8px; text-align:center;
+    white-space:nowrap; opacity:0; pointer-events:none; z-index:30;
+    transition:opacity .22s var(--ease), transform .22s var(--ease);
+    box-shadow:0 10px 22px -10px rgba(23,24,28,.5);
+  }
+  .spine:hover .spine-tip, .spine:focus-visible .spine-tip{opacity:1; transform:translate(-50%,0);}
+  .spine-tip b{display:block; font-size:8.5px; font-weight:600; line-height:1.3;}
+  .spine-tip i{display:block; font-style:normal; font-family:var(--font-mono); font-size:7px; opacity:.65; line-height:1.3; margin-top:1px;}
+
+  /* ---------- Sleeve + vinyl + tonearm (spec §7) ---------- */
+  .sleeve{
+    position:absolute; left:592px; top:205px; width:260px; height:260px; z-index:8;
+    border-radius:3px; overflow:hidden; opacity:0; visibility:hidden; pointer-events:none;
+    box-shadow:0 26px 50px -20px rgba(23,24,28,.38);
+  }
+  .sleeve img.art-img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:block;}
+  .disc{
+    position:absolute; left:604px; top:217px; width:236px; height:236px; z-index:7; border-radius:50%;
+    opacity:0; visibility:hidden; pointer-events:none; cursor:pointer;
+    filter:drop-shadow(0 18px 26px rgba(23,24,28,.30));
+  }
+  .disc-rotor{
+    position:absolute; inset:0; border-radius:50%; overflow:hidden;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(255,255,255,.07), transparent 42%),
+      repeating-radial-gradient(circle at 50% 50%, #0c0c0e 0 1.6px, #18191d 1.6px 3.2px);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.05), inset 0 0 34px rgba(0,0,0,.65);
+  }
+  .disc-rotor::before{content:""; position:absolute; inset:16px; border-radius:50%; border:1px solid rgba(255,255,255,.055);}
+  .disc-rotor::after{content:""; position:absolute; inset:47px; border-radius:50%; border:1px solid rgba(255,255,255,.045);}
+  .stage.playing .disc-rotor{animation:spin 1.8s linear infinite;} /* 1 turn / 1.8s (spec §8.6) */
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .disc-sheen{
+    position:absolute; inset:0; border-radius:50%; pointer-events:none;
+    background:conic-gradient(from 205deg, transparent 0deg, rgba(255,255,255,.13) 52deg, transparent 96deg, transparent 168deg, rgba(255,255,255,.08) 232deg, transparent 286deg);
+  }
+  .disc-label{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    width:84px; height:84px; border-radius:50%; overflow:hidden;
+    background:var(--accent,#888); display:grid; place-items:center;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.28), inset 0 0 0 6px rgba(0,0,0,.10);
+  }
+  .disc-label img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
+  .disc-label .lab-txt{
+    font-family:var(--font-mono); font-size:5px; letter-spacing:.08em; text-transform:uppercase;
+    text-align:center; line-height:1.5; max-width:64px; position:relative; z-index:1;
+  }
+  .disc-hole{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); z-index:2;
+    width:11px; height:11px; border-radius:50%; background:#ececf0;
+    box-shadow:inset 0 0 0 2px rgba(255,255,255,.9), inset 0 1px 3px rgba(0,0,0,.35);
+  }
+  .tonearm{
+    position:absolute; left:986px; top:222px; width:14px; height:120px; z-index:9;
+    opacity:0; pointer-events:none; transform:rotate(-8deg); transform-origin:7px 7px;
+    transition:transform .9s var(--ease), opacity .6s var(--ease);
+  }
+  .tonearm.in{opacity:1;}
+  .stage.playing .tonearm{transform:rotate(27deg);} /* rest −8° → playing +27° (spec §§7.3, 8.6) */
+  .ta-pivot{
+    position:absolute; left:1px; top:1px; width:12px; height:12px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #4a4c52, #17181c 70%);
+    box-shadow:0 0 0 2px rgba(255,255,255,.75), 0 2px 5px rgba(23,24,28,.3);
+  }
+  .ta-rod{position:absolute; left:5.8px; top:8px; width:2.6px; height:104px; border-radius:2px; background:var(--ink); transform-origin:top center;}
+  .ta-head{
+    position:absolute; left:0; top:106px; width:13px; height:9px; border-radius:2px; background:var(--ink);
+    transform:rotate(26deg); transform-origin:left center;
+  }
+
+  /* ---------- Title block (spec §7.4) ---------- */
+  .title-block{
+    position:absolute; left:268px; top:450px; width:560px; z-index:10;
+    opacity:0; transform:translateY(14px); pointer-events:none;
+    transition:opacity .5s var(--ease), transform .5s var(--ease);
+  }
+  .title-block.in{opacity:1; transform:none;}
+  .tb-artist{font-family:var(--font-mono); font-size:9px; text-transform:uppercase; letter-spacing:.16em; color:var(--ink-55); margin-bottom:6px;}
+  .title-block h2{
+    margin:0; font-size:44px; font-weight:800; text-transform:uppercase;
+    line-height:.92; letter-spacing:-.04em;
+  }
+  .tb-meta{font-family:var(--font-mono); font-size:9px; text-transform:uppercase; letter-spacing:.1em; color:var(--ink-46); margin-top:9px;}
+
+  /* ---------- Player card (spec §7.5) ---------- */
+  .player{
+    position:absolute; left:1001px; top:418px; width:236px; z-index:11;
+    background:rgba(255,255,255,.55); backdrop-filter:blur(10px) saturate(1.5); -webkit-backdrop-filter:blur(10px) saturate(1.5);
+    border:1px solid var(--ink-10); border-radius:9px;
+    box-shadow:0 18px 40px -18px rgba(23,24,28,.28);
+    padding:12px 12px 10px; opacity:0; transform:translateY(14px); pointer-events:none;
+    transition:opacity .5s var(--ease), transform .5s var(--ease);
+  }
+  .player.in{opacity:1; transform:none; pointer-events:auto;}
+  .p-row1{display:flex; align-items:center; gap:9px;}
+  .p-thumb{position:relative; width:40px; height:40px; border-radius:5px; overflow:hidden; flex:none; background:#cfcfd6;}
+  .p-thumb img{position:absolute; inset:0; width:100%; height:100%; object-fit:cover;}
+  .p-thumb .art-idx{font-size:9px;}
+  .p-thumb .art-missing{display:none;}
+  .p-meta{min-width:0; flex:1;}
+  .p-title{font-size:12px; font-weight:700; line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .p-artist{font-size:10px; color:var(--ink-55); line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .eq{display:flex; align-items:flex-end; gap:2px; height:14px; flex:none;}
+  .eq i{width:3px; height:4px; border-radius:1px; background:var(--ink); animation:eqb .8s ease-in-out infinite alternate; animation-play-state:paused;}
+  .eq i:nth-child(2){animation-duration:1.05s; animation-delay:.15s;}
+  .eq i:nth-child(3){animation-duration:.7s; animation-delay:.3s;}
+  .eq i:nth-child(4){animation-duration:.95s; animation-delay:.45s;}
+  .stage.playing .eq i{animation-play-state:running;}
+  @keyframes eqb{from{height:3px;} to{height:13px;}}
+  .p-progress{height:4px; border-radius:2px; background:rgba(23,24,28,.14); margin:11px 0 5px; position:relative; cursor:pointer; touch-action:none;}
+  .p-progress-fill{height:100%; width:0%; border-radius:2px; background:var(--ink); position:relative;}
+  .p-progress-fill::after{
+    content:""; position:absolute; right:-4.5px; top:50%; transform:translateY(-50%) scale(.6);
+    width:9px; height:9px; border-radius:50%; background:var(--ink); opacity:0; transition:opacity .2s, transform .2s;
+  }
+  .p-progress:hover .p-progress-fill::after, .p-progress:focus-visible .p-progress-fill::after{opacity:1; transform:translateY(-50%) scale(1);}
+  .p-row3{display:flex; align-items:center; justify-content:space-between;}
+  .p-time{font-family:var(--font-mono); font-size:9px; color:var(--ink-55); width:30px; font-variant-numeric:tabular-nums;}
+  .p-time:last-child{text-align:right;}
+  .p-controls{display:flex; align-items:center; gap:4px;}
+  .p-controls button{display:grid; place-items:center; width:26px; height:26px; border-radius:50%; transition:background .2s;}
+  .p-controls button:hover{background:rgba(23,24,28,.08);}
+  .p-controls button svg{width:14px; height:14px;}
+  .p-controls .play-btn{width:30px; height:30px; background:var(--ink); color:#fff;}
+  .p-controls .play-btn:hover{background:#2c2e35;}
+  .p-controls .play-btn svg{width:13px; height:13px;}
+  .p-vol{display:flex; align-items:center; gap:7px; margin-top:8px;}
+  .p-vol svg{width:13px; height:13px; flex:none; color:var(--ink-55);}
+  .p-vol input[type="range"]{
+    -webkit-appearance:none; appearance:none; flex:1; height:3px; border-radius:2px;
+    background:rgba(23,24,28,.18); cursor:pointer; margin:0;
+  }
+  .p-vol input[type="range"]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:10px; height:10px; border-radius:50%; background:var(--ink); border:none;
+  }
+  .p-vol input[type="range"]::-moz-range-thumb{width:10px; height:10px; border-radius:50%; background:var(--ink); border:none;}
+  .p-vol .vol-val{font-family:var(--font-mono); font-size:8.5px; color:var(--ink-55); width:26px; text-align:right;}
+  .p-error{
+    margin-top:9px; font-family:var(--font-mono); font-size:8.5px; line-height:1.55;
+    color:#8f2626; background:rgba(185,48,48,.08); border:1px solid rgba(185,48,48,.22);
+    border-radius:5px; padding:6px 7px; word-break:break-word;
+  }
+
+  /* ---------- Missing-assets notice (explicit report: archives were not supplied) ---------- */
+  .assets{position:absolute; right:14px; bottom:14px; width:316px; z-index:30; font-family:var(--font-mono); display:flex; flex-direction:column; align-items:flex-end;}
+  .assets-pill{
+    display:flex; align-items:center; gap:7px; background:rgba(23,24,28,.90); color:#fff;
+    font-family:var(--font-mono); font-size:9px; letter-spacing:.07em; text-transform:uppercase;
+    border-radius:999px; padding:7px 12px; box-shadow:0 10px 24px -10px rgba(23,24,28,.55);
+  }
+  .assets-pill .dot{width:7px; height:7px; border-radius:50%; background:#e5484d; flex:none;}
+  .assets-pill.all-found .dot{background:#3d9a63;}
+  .assets-body{
+    order:-1; width:100%; margin:0 0 6px; background:rgba(255,255,255,.86); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+    border:1px solid var(--ink-10); border-radius:8px; padding:10px 11px; max-height:312px; overflow:auto;
+    box-shadow:0 18px 40px -18px rgba(23,24,28,.35);
+  }
+  .assets-body h3{margin:0 0 3px; font-size:9px; font-weight:500; text-transform:uppercase; letter-spacing:.1em;}
+  .assets-body p{margin:0 0 7px; font-size:8.5px; line-height:1.55; color:var(--ink-55);}
+  .assets-body .a-row{display:flex; justify-content:space-between; gap:8px; font-size:8.5px; line-height:1.7;}
+  .assets-body .a-path{color:var(--ink); word-break:break-all;}
+  .st-missing{color:#b03a3a; flex:none;} .st-found{color:#2c7a4b; flex:none;} .st-unver{color:#9a6a1e; flex:none;}
+
+  .toast{
+    position:absolute; left:752px; top:122px; transform:translate(-50%,-6px); z-index:40;
+    background:var(--ink); color:#fff; font-family:var(--font-mono); font-size:9px;
+    text-transform:uppercase; letter-spacing:.08em; padding:7px 13px; border-radius:999px;
+    opacity:0; pointer-events:none; transition:opacity .3s var(--ease), transform .3s var(--ease); white-space:nowrap;
+  }
+  .toast.show{opacity:1; transform:translate(-50%,0);}
+
+  /* ---------- Compact: <700px of visible wall (spec §2) ---------- */
+  .stage.compact .weather, .stage.compact .bell-sep, .stage.compact .bell-btn{display:none;}
+  .stage.compact .title-block{width:58%;}
+  .stage.compact .title-block h2{font-size:27px;}
+  .stage.compact .player .p-vol, .stage.compact .eq{display:none;}
+
+  /* ---------- Reduced motion (spec §10) ---------- */
+  @media (prefers-reduced-motion: reduce){
+    .covers-row, .cover, .covers-viewport, .spine, .tonearm, .title-block, .player, .hint, .toast, .spine-tip{transition-duration:.01ms !important; transition-delay:0ms !important;}
+    .stage.playing .disc-rotor{animation:none !important;}
+    .stage.playing .eq i{animation-play-state:paused !important;}
+  }
+</style>
+  <script data-arena-recording="true">(function(){
+"use strict";
+var SK="__arena_rec",RRWEB_CDN="https://cdn.jsdelivr.net/npm/rrweb@2.0.0-alpha.4/dist/rrweb.min.js";
+var MAX_RECORDING_MS=600000,MAX_RRWEB_EVENTS=30000,MAX_INTERACTIONS=5000,MAX_CURSOR_POINTS=10000,recStopped=false;
+var stored=null;try{var raw=sessionStorage.getItem(SK);if(raw)stored=JSON.parse(raw);}catch(ex){}
+var meta=stored?stored.m||null:null,rrwebEvents=stored?stored.r||[]:[],rrwebStarted=false,startTime=stored?stored.st||Date.now():Date.now();
+var interactions=stored?stored.i||[]:[],cursorPath=stored?stored.c||[]:[],lastCursorSample=0,lastScrollSample=0;
+var pageHeight=document.documentElement.scrollHeight;
+var viewport={width:window.innerWidth,height:window.innerHeight};
+function isCapped(){if(recStopped)return true;if(Date.now()-startTime>=MAX_RECORDING_MS){recStopped=true;return true;}return false;}
+function persist(){try{var d=JSON.stringify({r:rrwebEvents,i:interactions,c:cursorPath,m:meta,st:startTime});sessionStorage.setItem(SK,d);}catch(ex){rrwebEvents=rrwebEvents.slice(Math.floor(rrwebEvents.length/2));try{sessionStorage.setItem(SK,JSON.stringify({r:rrwebEvents,i:interactions,c:cursorPath,m:meta,st:startTime}));}catch(ex2){}}}
+setInterval(persist,5000);
+window.addEventListener("resize",function(){viewport={width:window.innerWidth,height:window.innerHeight};pageHeight=document.documentElement.scrollHeight;});
+document.addEventListener("click",function(e){if(isCapped()||interactions.length>=MAX_INTERACTIONS)return;var el=e.target;var tag=el.tagName?el.tagName.toLowerCase():"";var text=(el.textContent||"").trim().substring(0,80);var classes=el.className&&typeof el.className==="string"?el.className.substring(0,120):"";interactions.push({type:"click",t:Date.now()-startTime,x:Math.round(e.clientX),y:Math.round(e.clientY),element:{tag:tag,text:text,classes:classes}});},true);
+window.addEventListener("scroll",function(){if(isCapped()||interactions.length>=MAX_INTERACTIONS)return;var now=Date.now();if(now-lastScrollSample<200)return;lastScrollSample=now;var scrollY=Math.round(window.scrollY||window.pageYOffset||0);var depthPct=pageHeight>viewport.height?Math.min(100,Math.round(((scrollY+viewport.height)/pageHeight)*100)):100;interactions.push({type:"scroll",t:now-startTime,y:scrollY,depth_pct:depthPct});},{passive:true});
+document.addEventListener("mousemove",function(e){if(isCapped()||cursorPath.length>=MAX_CURSOR_POINTS)return;var now=Date.now();if(now-lastCursorSample<250)return;lastCursorSample=now;cursorPath.push([Math.round(e.clientX),Math.round(e.clientY),now-startTime]);},{passive:true});
+document.addEventListener("keydown",function(e){if(isCapped()||interactions.length>=MAX_INTERACTIONS)return;if(e.target&&(e.target.tagName==="INPUT"||e.target.tagName==="TEXTAREA"))return;interactions.push({type:"keydown",t:Date.now()-startTime,key:e.key});},true);
+function buildAnalytics(){if(!meta)return null;var ph=document.documentElement.scrollHeight;var maxScroll=0,clickElements={},firstClick=null,firstScroll=null,totalDistance=0;for(var i=0;i<interactions.length;i++){var ev=interactions[i];if(ev.type==="scroll"){if(ev.depth_pct>maxScroll)maxScroll=ev.depth_pct;if(!firstScroll)firstScroll=ev.t;}if(ev.type==="click"){if(!firstClick)firstClick=ev.t;var key=ev.element.tag+":"+ev.element.text.substring(0,30);clickElements[key]=true;}}for(var j=1;j<cursorPath.length;j++){var dx=cursorPath[j][0]-cursorPath[j-1][0];var dy=cursorPath[j][1]-cursorPath[j-1][1];totalDistance+=Math.sqrt(dx*dx+dy*dy);}var duration=Date.now()-startTime;var clickHeatmap=[];for(var k=0;k<interactions.length;k++){if(interactions[k].type==="click")clickHeatmap.push([interactions[k].x,interactions[k].y]);}return{generation_id:meta.generationId,tournament_id:meta.tournamentId,started_at:new Date(startTime).toISOString(),ended_at:new Date().toISOString(),duration_ms:duration,viewport:viewport,page_height:ph,interactions:interactions,cursor_path:cursorPath,click_heatmap:clickHeatmap,summary:{total_clicks:clickHeatmap.length,total_scrolls:interactions.filter(function(e){return e.type==="scroll";}).length,max_scroll_depth_pct:maxScroll,unique_elements_clicked:Object.keys(clickElements).length,time_to_first_click_ms:firstClick,time_to_first_scroll_ms:firstScroll,cursor_distance_px:Math.round(totalDistance),active_time_ms:duration}};}
+function loadRrweb(){if(rrwebStarted)return;rrwebStarted=true;var s=document.createElement("script");s.src=RRWEB_CDN;s.onload=function(){var rec=(window.rrweb&&window.rrweb.record)||window.rrwebRecord;if(!rec)return;rec({emit:function(event){if(rrwebEvents.length>=MAX_RRWEB_EVENTS||isCapped())return;rrwebEvents.push(event);}});};s.onerror=function(){};document.head.appendChild(s);}
+window.addEventListener("message",function(e){if(!e.data||typeof e.data.type!=="string")return;if(e.data.type==="arena:init"){if(!meta)startTime=Date.now();meta={generationId:e.data.generationId||e.data.modelId,tournamentId:e.data.tournamentId};persist();loadRrweb();if(e.source)e.source.postMessage({type:"arena:init-ack",generationId:meta.generationId},"*");}if(e.data.type==="arena:flush"){var resp={type:"arena:recording-data",generationId:meta?meta.generationId:null,rrwebEvents:rrwebEvents,analytics:buildAnalytics()};try{sessionStorage.removeItem(SK);}catch(ex){}if(e.source)e.source.postMessage(resp,"*");}});
+loadRrweb();
+})();</script>
+  <script data-arena-views="true">(function(){var isTop=false;try{isTop=window.self===window.top;}catch(e){}if(!isTop)return;window.__ARENA_META={generationId:"muse-ember-1.1",tournamentId:"994714c3-9542-4bb2-89f9-31e06dc9800a"};var payload={tournamentId:"994714c3-9542-4bb2-89f9-31e06dc9800a",modelId:"muse-ember-1.1"};try{var r=document.referrer;if(r){var u=new URL(r);payload.referrerDomain=u.hostname;}}catch(e){}try{var vid=null;try{vid=localStorage.getItem('arena_vid');}catch(e){}if(!vid){vid=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():(Date.now().toString(36)+Math.random().toString(36).slice(2)).slice(0,32);try{localStorage.setItem('arena_vid',vid);}catch(e){}}if(vid)payload.viewerId=vid;}catch(e){}try{fetch("https://www.designarena.ai/api/agon/page-views",{"method":"POST","headers":{"Content-Type":"application/json"},"body":JSON.stringify(payload),"keepalive":true});}catch(e){}})();</script>
+</head>
+<body>
+<main class="stage" id="stage" aria-label="Record Wall — a minimalist living room with a vinyl wall">
+  <img class="room" id="roomImg" draggable="false" alt=""
+       src="https://images.higgs.ai/?default=1&amp;output=webp&amp;url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261130_090202_4d0fafbd-23da-4c57-9c79-70ab572912b6.png&amp;w=2400&amp;q=88" />
+
+  <!-- Explicit missing-assets report: the audio/artwork archives were NOT supplied with the task.
+       Paths below are the exact locations the app loads from (spec §8.1) — drop the files there and reload. -->
+  <section class="assets" id="assetsPanel" aria-label="Missing assets report">
+    <button class="assets-pill" id="assetsPill" aria-expanded="true" aria-controls="assetsBody">
+      <span class="dot" aria-hidden="true"></span><span id="assetsPillText">Checking assets…</span>
+    </button>
+    <div class="assets-body" id="assetsBody">
+      <h3>Missing assets — action required</h3>
+      <p>The audio &amp; artwork archives were not attached to this task, so nothing was substituted or synthesised.
+         Place the supplied files into <b>audio/</b> and <b>artwork/</b> next to this index.html (exact names below), then reload.
+         Playback stays silent until the real recordings are present.</p>
+      <div id="assetsList"></div>
+      <p>Artwork: the first existing file of .jpg / .jpeg / .png / .webp for each base name is used.
+         Audio is never converted, trimmed or replaced.</p>
+    </div>
+  </section>
+
+  <header class="wall-header">
+    <div class="user-block">
+      <span class="avatar" aria-hidden="true">M
+        <img id="avatarImg" alt="" draggable="false"
+             src="https://images.higgs.ai/?default=1&amp;output=webp&amp;url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261130_091142_4df1dac5-3f19-4814-8d95-b9e4deee83cf.png&amp;w=160&amp;q=88"
+             onerror="this.remove()" />
+      </span>
+      <span>
+        <span class="user-name">Michael</span><br />
+        <button class="logout" id="logoutBtn" type="button">⇥ Logout</button>
+      </span>
+    </div>
+    <div class="head-right">
+      <div class="weather" aria-label="Weather">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#17181c" stroke-width="1.3" stroke-linecap="round" aria-hidden="true">
+          <circle cx="15" cy="8" r="3.2"/><path d="M15 2v1.6M19.6 4l-1.1 1.1M21 9h-1.6M18.6 13.4l1.1 1.1"/>
+          <path d="M6.5 18.5a4 4 0 1 1 .6-7.96A5.5 5.5 0 0 1 17.8 12 3.8 3.8 0 0 1 17.5 18.5Z"/>
+        </svg>
+        <span><span class="temp">18°C</span><br /><span class="cond">Little bit cloudy</span></span>
+      </div>
+      <div class="clock-block">
+        <div class="clock" id="clockTime">--:--</div>
+        <div class="clock-date" id="clockDate"></div>
+      </div>
+      <span class="bell-sep" aria-hidden="true"></span>
+      <button class="bell-btn" id="bellBtn" type="button" aria-label="Notifications">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#17181c" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9Z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <div class="view-toggle" role="group" aria-label="View">
+    <button type="button" id="wallBtn" class="active">Wall</button>
+    <button type="button" id="shelfBtn">Shelf</button>
+  </div>
+
+  <div class="hint" id="hint">Pull a record from the shelf</div>
+
+  <div class="covers-viewport" id="coversViewport">
+    <div class="covers-row" id="coversRow" aria-label="Album covers"></div>
+    <div class="covers-caption" id="coversCaption" aria-live="polite">
+      <div class="cap-artist" id="capArtist"></div>
+      <div class="cap-title" id="capTitle"></div>
+    </div>
+  </div>
+
+  <div class="shelf" id="shelf" aria-label="Record shelf"></div>
+
+  <div class="tonearm" id="tonearm" aria-hidden="true">
+    <span class="ta-rod"></span><span class="ta-head"></span><span class="ta-pivot"></span>
+  </div>
+
+  <button class="disc" id="discBtn" type="button" aria-label="Play record">
+    <span class="disc-rotor">
+      <span class="disc-label" id="discLabel"><span class="lab-txt" id="discLabelTxt"></span><span class="disc-hole"></span></span>
+    </span>
+    <span class="disc-sheen"></span>
+  </button>
+
+  <button class="sleeve" id="sleeveBtn" type="button" aria-label="Put the record back">
+    <span class="art sleeve-art" id="sleeveArt" style="position:absolute;inset:0;"><span class="art-idx" id="sleeveIdx">01</span><span class="art-missing" id="sleeveMissing"></span></span>
+    <img class="art-img" id="sleeveImg" alt="" draggable="false" hidden />
+  </button>
+
+  <section class="title-block" id="titleBlock" aria-live="polite">
+    <div class="tb-artist" id="tbArtist"></div>
+    <h2 id="tbTitle"></h2>
+    <div class="tb-meta" id="tbMeta"></div>
+  </section>
+
+  <section class="player" id="player" aria-label="Player">
+    <div class="p-row1">
+      <span class="p-thumb" id="pThumb">
+        <span class="art" id="pThumbArt" style="position:absolute;inset:0;"><span class="art-idx" id="pThumbIdx">01</span></span>
+        <img id="pThumbImg" alt="" draggable="false" hidden />
+      </span>
+      <span class="p-meta">
+        <span class="p-title" id="pTitle"></span><br />
+        <span class="p-artist" id="pArtist"></span>
+      </span>
+      <span class="eq" id="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </div>
+    <div class="p-progress" id="progress" role="slider" tabindex="0" aria-label="Seek" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-valuetext="0%">
+      <div class="p-progress-fill" id="progressFill"></div>
+    </div>
+    <div class="p-row3">
+      <span class="p-time" id="curTime">0:00</span>
+      <div class="p-controls">
+        <button type="button" id="prevBtn" aria-label="Previous track">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>
+        </button>
+        <button type="button" id="playBtn" class="play-btn" aria-label="Play">
+          <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <button type="button" id="nextBtn" aria-label="Next track">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>
+        </button>
+      </div>
+      <span class="p-time" id="durTime">--:--</span>
+    </div>
+    <div class="p-vol">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M4 10v4h3l5 4V6l-5 4H4Z" fill="currentColor" stroke="none"/><path d="M15.5 9.5a3.6 3.6 0 0 1 0 5M18 7a7 7 0 0 1 0 10"/>
+      </svg>
+      <input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume" />
+      <span class="vol-val" id="volVal">80%</span>
+    </div>
+    <div class="p-error" id="pError" role="alert" hidden></div>
+  </section>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</main>
+<noscript><p style="font-family:Arial,sans-serif;padding:24px;">Record Wall needs JavaScript enabled.</p></noscript>
+
+<script>
+'use strict';
+/* ================= Data — the seven records (spec §5, §8.2) =================
+   Audio/artwork archives were NOT supplied with the task. Paths below are the
+   exact spec §8.1 locations; files must be placed there, nothing is substituted. */
+var ROOM_W = 1600, ROOM_H = 893, WALL_CX = 752;
+var ALBUMS = [
+  { n:'01', title:'Hotel California', artist:'Eagles', spine:'#b88b45', audio:'audio/01-hotel-california.m4a', art:'artwork/01-hotel-california' },
+  { n:'02', title:'In the Air Tonight', artist:'Phil Collins', spine:'#263b61', audio:'audio/02-in-the-air-tonight.m4a', art:'artwork/02-in-the-air-tonight' },
+  { n:'03', title:'Another Day in Paradise', artist:'Phil Collins', spine:'#78818b', audio:'audio/03-another-day-in-paradise.m4a', art:'artwork/03-another-day-in-paradise' },
+  { n:'04', title:'Careless Whisper', artist:'George Michael', spine:'#8b3038', audio:'audio/04-careless-whisper.m4a', art:'artwork/04-careless-whisper' },
+  { n:'05', title:'Nocturne in C-sharp minor (No. 20)', track:'Nocturne in C-sharp minor', artist:'Frédéric Chopin', spine:'#303b67', audio:'audio/05-chopin-nocturne-no20.m4a', art:'artwork/05-chopin-nocturne-no20' },
+  { n:'06', title:'Put Your Head on My Shoulder', artist:'Paul Anka', spine:'#d6b8a1', audio:'audio/06-put-your-head-on-my-shoulder.mp3', art:'artwork/06-put-your-head-on-my-shoulder' },
+  { n:'07', title:'Baby Come Back', artist:'Player', spine:'#bd7545', audio:'audio/07-baby-come-back.mp3', art:'artwork/07-baby-come-back' }
+];
+/* Deterministic spine heights (101–111px) and leans (±0.85°) — spec §6 */
+var SPINE_H = [104, 109, 102, 111, 106, 101, 108];
+var SPINE_LEAN = [-0.6, 0.3, -0.85, 0.5, -0.2, 0.85, -0.4];
+var ART_EXTS = ['jpg', 'jpeg', 'png', 'webp'];
+var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ================= Tiny helpers ================= */
+function $(id){ return document.getElementById(id); }
+function luminance(hex){
+  var c = hex.replace('#','');
+  var r = parseInt(c.substr(0,2),16)/255, g = parseInt(c.substr(2,2),16)/255, b = parseInt(c.substr(4,2),16)/255;
+  function f(v){ return v <= 0.03928 ? v/12.92 : Math.pow((v+0.055)/1.055, 2.4); }
+  return 0.2126*f(r) + 0.7152*f(g) + 0.0722*f(b);
+}
+function fmtTime(s){
+  if (!isFinite(s) || s < 0) return '--:--';
+  s = Math.floor(s);
+  var h = Math.floor(s/3600), m = Math.floor((s%3600)/60), sec = s%60;
+  var ss = (sec < 10 ? '0' : '') + sec;
+  return h > 0 ? (h + ':' + (m < 10 ? '0' : '') + m + ':' + ss) : (m + ':' + ss);
+}
+function layoutPos(el){ /* position in unscaled canvas px (spec §2), ignores transforms */
+  var x = 0, y = 0, n = el;
+  while (n && n !== stageEl){ x += n.offsetLeft; y += n.offsetTop; n = n.offsetParent; }
+  return { x:x, y:y, w:el.offsetWidth, h:el.offsetHeight };
+}
+var stageEl = $('stage');
+
+/* ================= Build covers + spines from ALBUMS ================= */
+var coversRow = $('coversRow'), shelfEl = $('shelf');
+var coverEls = [], spineEls = [];
+var resolvedArt = ALBUMS.map(function(){ return null; }); /* filled by probe below */
+
+function artFallbackHTML(a, i, withMissing){
+  var light = luminance(a.spine) > 0.32 ? ' light' : '';
+  return '<span class="art art-' + (i+1) + light + '" style="position:absolute;inset:0;">' +
+    '<span class="art-idx">' + a.n + '</span>' +
+    (withMissing ? '<span class="art-missing">Artwork missing</span>' : '') + '</span>';
+}
+function applyArtwork(i){
+  var src = resolvedArt[i]; if (!src) return;
+  var a = ALBUMS[i];
+  var cimg = coverEls[i].querySelector('img.art-img');
+  if (cimg){ cimg.src = src; cimg.hidden = false; }
+  if (i === state.pulledIndex || i === state.focus){
+    setImg($('sleeveImg'), src); setImg($('pThumbImg'), src); setImg($('discLabelImg'), src);
+  }
+  a._artResolved = src;
+}
+function setImg(img, src){ if (img && src){ img.src = src; img.hidden = false; } }
+
+ALBUMS.forEach(function(a, i){
+  /* cover button */
+  var cb = document.createElement('button');
+  cb.type = 'button'; cb.className = 'cover'; cb.dataset.i = i;
+  cb.setAttribute('aria-label', a.title + ' by ' + a.artist);
+  cb.innerHTML = artFallbackHTML(a, i, true) +
+    '<img class="art-img" alt="" draggable="false" hidden />';
+  coversRow.appendChild(cb); coverEls.push(cb);
+
+  /* spine button */
+  var inkOnSpine = luminance(a.spine) > 0.32 ? '#17181c' : '#f6f3ec';
+  var sb = document.createElement('button');
+  sb.type = 'button'; sb.className = 'spine'; sb.dataset.i = i;
+  sb.setAttribute('aria-label', a.title + ' by ' + a.artist);
+  sb.style.left = (i * (17.4 + 0.9)) + 'px';
+  sb.style.height = SPINE_H[i] + 'px';
+  sb.style.setProperty('--spine-c', a.spine);
+  sb.style.setProperty('--spine-ink', inkOnSpine);
+  sb.style.setProperty('--lean', SPINE_LEAN[i] + 'deg');
+  sb.innerHTML =
+    '<span class="spine-label"><span class="spine-title">' + a.title + '</span>' +
+    '<span class="spine-artist">' + a.artist + '</span></span>' +
+    '<span class="spine-glyph" aria-hidden="true"></span>' +
+    '<span class="spine-tip" aria-hidden="true"><b>' + a.title + '</b><i>' + a.artist + '</i></span>';
+  shelfEl.appendChild(sb); spineEls.push(sb);
+});
+/* Disc label image lives inside the label span (created here so markup stays tidy) */
+var discLabelImg = document.createElement('img');
+discLabelImg.id = 'discLabelImg'; discLabelImg.alt = ''; discLabelImg.draggable = false; discLabelImg.hidden = true;
+$('discLabel').insertBefore(discLabelImg, $('discLabelTxt'));
+/* Fit long spine titles into the rotated label (spec §6 sizes kept unless title overflows) */
+requestAnimationFrame(function(){
+  spineEls.forEach(function(sb, i){
+    var t = sb.querySelector('.spine-title');
+    var avail = SPINE_H[i] - 30;
+    if (t && t.offsetWidth > avail && t.offsetWidth > 0){
+      var fs = Math.max(4.2, 6.6 * avail / t.offsetWidth);
+      t.style.fontSize = fs.toFixed(2) + 'px';
+    }
+  });
+});
+
+/* ================= State ================= */
+var state = {
+  focus: 0, pulledIndex: -1, currentIndex: 0,
+  animating: false, token: 0, volume: 80
+};
+
+/* ================= Clock (spec §3) ================= */
+function tickClock(){
+  var d = new Date();
+  var hh = (d.getHours() < 10 ? '0' : '') + d.getHours();
+  var mm = (d.getMinutes() < 10 ? '0' : '') + d.getMinutes();
+  $('clockTime').textContent = hh + ':' + mm;
+  $('clockDate').textContent = d.toLocaleDateString('en-GB', { weekday:'long', day:'numeric', month:'long' });
+}
+tickClock();
+setInterval(tickClock, 10000);
+
+/* ================= Toast (logout / bell feedback) ================= */
+var toastTimer = null;
+function toast(msg){
+  var t = $('toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 2600);
+}
+$('logoutBtn').addEventListener('click', function(){ toast('Signed in as Michael · demo workspace'); });
+$('bellBtn').addEventListener('click', function(){ toast('No new notifications'); });
+
+/* ================= Cover row focus (spec §4) ================= */
+function snapRow(instant){
+  var f = coverEls[state.focus]; if (!f) return;
+  var vp = $('coversViewport');
+  var target = vp.offsetWidth / 2 - (f.offsetLeft + f.offsetWidth / 2);
+  coversRow.classList.toggle('no-trans', !!instant || REDUCED);
+  coversRow.style.transform = 'translateX(' + target + 'px)';
+  if (instant || REDUCED) requestAnimationFrame(function(){ coversRow.classList.remove('no-trans'); });
+}
+function setFocus(i, instant){
+  i = ((i % ALBUMS.length) + ALBUMS.length) % ALBUMS.length;
+  state.focus = i;
+  coverEls.forEach(function(c, k){ c.classList.toggle('focused', k === i); });
+  $('capArtist').textContent = ALBUMS[i].artist;
+  $('capTitle').textContent = ALBUMS[i].title;
+  snapRow(instant);
+}
+
+/* ================= Audio controller — ONE instance (spec §8.5) ================= */
+var audio = new Audio();
+audio.preload = 'metadata';
+try {
+  var savedVol = parseInt(localStorage.getItem('rw-volume'), 10);
+  if (isFinite(savedVol)) state.volume = Math.min(100, Math.max(0, savedVol));
+} catch (e) {}
+audio.volume = state.volume / 100;
+
+var seeking = false;
+function showPlayerError(msg){
+  var e = $('pError');
+  if (!msg){ e.hidden = true; e.textContent = ''; return; }
+  e.hidden = false; e.textContent = msg;
+}
+function setPlayingUI(playing){
+  stageEl.classList.toggle('playing', playing);
+  $('playIcon').innerHTML = playing
+    ? '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>'
+    : '<path d="M8 5v14l11-7z"/>';
+  $('playBtn').setAttribute('aria-label', playing ? 'Pause' : 'Play');
+  $('discBtn').setAttribute('aria-label', playing ? 'Pause record' : 'Play record');
+}
+audio.addEventListener('play', function(){ setPlayingUI(true); });
+audio.addEventListener('pause', function(){ if (!audio.ended) setPlayingUI(false); });
+audio.addEventListener('loadedmetadata', function(){
+  $('durTime').textContent = fmtTime(audio.duration);
+  updateProgress();
+});
+audio.addEventListener('timeupdate', function(){ if (!seeking) updateProgress(); });
+audio.addEventListener('ended', function(){
+  setPlayingUI(false);
+  var i = state.currentIndex;
+  if (i < ALBUMS.length - 1){
+    selectRecord(i + 1, true); /* auto-advance, keep spinning (spec §8.4) */
+  } else {
+    selectRecord(0, false);    /* after track 7: stop, back to beginning (spec §8.4) */
+    toast('Playlist finished — back to track 1');
+  }
+});
+audio.addEventListener('error', function(){
+  if (!audio.getAttribute('src')) return;
+  setPlayingUI(false);
+  showPlayerError('Cannot load ' + ALBUMS[state.currentIndex].audio +
+    ' — the recording is missing or in an unsupported format. Add the supplied file to the audio/ folder. No substitute audio is synthesised.');
+});
+function updateProgress(){
+  var d = audio.duration, c = audio.currentTime || 0;
+  var pct = (isFinite(d) && d > 0) ? Math.min(100, (c / d) * 100) : 0;
+  $('progressFill').style.width = pct + '%';
+  $('curTime').textContent = isFinite(d) ? fmtTime(c) : '0:00';
+  var bar = $('progress');
+  bar.setAttribute('aria-valuenow', String(Math.round(pct)));
+  bar.setAttribute('aria-valuetext', fmtTime(c) + ' of ' + fmtTime(d));
+}
+function loadAudio(i, autoplay){
+  var a = ALBUMS[i];
+  audio.pause();
+  try { audio.currentTime = 0; } catch (e) {}
+  audio.src = a.audio;
+  audio.load();
+  showPlayerError(null);
+  $('durTime').textContent = '--:--';
+  $('curTime').textContent = '0:00';
+  updateProgress();
+  if (autoplay) playAudio();
+}
+function playAudio(){
+  var p = audio.play();
+  if (p && p.catch) p.catch(function(err){
+    if (err && err.name === 'AbortError') return; /* interrupted by pause/load — normal */
+    if (err && err.name === 'NotAllowedError'){
+      showPlayerError('Playback blocked by the browser — press Play again.');
+    } else if (!err || err.name !== 'NotSupportedError'){
+      showPlayerError('Cannot play ' + ALBUMS[state.currentIndex].audio +
+        ' — file missing or unsupported. Add the supplied recording to the audio/ folder.');
+    }
+    setPlayingUI(false);
+  });
+}
+function togglePlay(){
+  if (audio.paused) playAudio(); else audio.pause();
+}
+function stopAudio(){
+  audio.pause();
+  try { audio.currentTime = 0; } catch (e) {}
+  setPlayingUI(false);
+}
+
+/* ================= Record texts / sleeve (spec §§7.4–7.5) ================= */
+function discLabelColorFor(a){
+  var ink = luminance(a.spine) > 0.32 ? 'rgba(23,24,28,.78)' : 'rgba(255,255,255,.85)';
+  $('discLabel').style.setProperty('--accent', a.spine);
+  $('discLabelTxt').style.color = ink;
+}
+function updateRecordUI(i){
+  var a = ALBUMS[i];
+  var fmt = a.audio.split('.').pop().toUpperCase();
+  $('tbArtist').textContent = a.artist;
+  $('tbTitle').textContent = a.title;
+  $('tbMeta').textContent = 'Track ' + a.n + ' / 07 · ' + fmt;
+  $('pTitle').textContent = a.track || a.title;
+  $('pArtist').textContent = a.artist;
+  /* sleeve art */
+  var sArt = $('sleeveArt');
+  sArt.className = 'art sleeve-art art-' + (i + 1) + (luminance(a.spine) > 0.32 ? ' light' : '');
+  sArt.style.position = 'absolute'; sArt.style.inset = '0';
+  $('sleeveIdx').textContent = a.n;
+  $('sleeveMissing').textContent = 'Artwork missing · ' + a.art + '.jpg';
+  var sImg = $('sleeveImg');
+  if (resolvedArt[i]){ sImg.src = resolvedArt[i]; sImg.hidden = false; }
+  else { sImg.removeAttribute('src'); sImg.hidden = true; }
+  /* player thumb */
+  var tArt = $('pThumbArt');
+  tArt.className = 'art art-' + (i + 1) + (luminance(a.spine) > 0.32 ? ' light' : '');
+  tArt.style.position = 'absolute'; tArt.style.inset = '0';
+  $('pThumbIdx').textContent = a.n;
+  var tImg = $('pThumbImg');
+  if (resolvedArt[i]){ tImg.src = resolvedArt[i]; tImg.hidden = false; }
+  else { tImg.removeAttribute('src'); tImg.hidden = true; }
+  /* disc label */
+  discLabelColorFor(a);
+  $('discLabelTxt').innerHTML = a.artist + '<br/>' + (a.track || a.title);
+  var lImg = $('discLabelImg');
+  if (resolvedArt[i]){ lImg.src = resolvedArt[i]; lImg.hidden = false; }
+  else { lImg.removeAttribute('src'); lImg.hidden = true; }
+}
+
+/* ================= Pull / swap / return (spec §7) ================= */
+var sleeveBtn = $('sleeveBtn'), discBtn = $('discBtn'), tonearmEl = $('tonearm');
+var SL = { x:592, y:205, w:260, h:260 }; /* final sleeve rect (143px below wall top, 30px left of wall centre) */
+
+function cancelRecordAnims(){
+  [sleeveBtn, discBtn].forEach(function(el){
+    el.getAnimations().forEach(function(an){ an.cancel(); });
+  });
+}
+function setToggle(which){
+  $('wallBtn').classList.toggle('active', which === 'wall');
+  $('shelfBtn').classList.toggle('active', which === 'shelf');
+}
+function hideRecordChrome(){
+  sleeveBtn.style.opacity = '0'; sleeveBtn.style.visibility = 'hidden'; sleeveBtn.style.pointerEvents = 'none';
+  discBtn.style.opacity = '0'; discBtn.style.visibility = 'hidden'; discBtn.style.pointerEvents = 'none';
+  discBtn.style.transform = '';
+  tonearmEl.classList.remove('in');
+}
+
+function pullRecord(i, autoplay){
+  var token = ++state.token;
+  var wasOut = state.pulledIndex >= 0;
+  cancelRecordAnims();
+  stopAudio();
+  hideRecordChrome();
+
+  state.pulledIndex = i;
+  state.currentIndex = i;
+  state.focus = i;
+  coverEls.forEach(function(c, k){ c.classList.toggle('focused', k === i); });
+  spineEls.forEach(function(s, k){ s.classList.toggle('selected', k === i); });
+  setToggle('shelf');
+  stageEl.classList.add('record-out');
+  updateRecordUI(i);
+  loadAudio(i, !!autoplay);
+
+  /* Sleeve: squeezed over its own spine → midpoint (¼ width, most of height) → full size (§7.1) */
+  var sp = layoutPos(spineEls[i]);
+  sleeveBtn.style.visibility = 'visible'; sleeveBtn.style.opacity = '1'; sleeveBtn.style.pointerEvents = 'auto';
+  sleeveBtn.style.left = sp.x + 'px'; sleeveBtn.style.top = sp.y + 'px';
+  sleeveBtn.style.width = sp.w + 'px'; sleeveBtn.style.height = sp.h + 'px';
+  sleeveBtn.style.filter = 'brightness(.7)';
+  discBtn.style.visibility = 'visible';
+
+  var mid = {
+    left: (sp.x + (SL.x - sp.x) * 0.45) + 'px',
+    top:  (sp.y + (SL.y - sp.y) * 0.75) + 'px',
+    width: (SL.w / 4) + 'px', height: Math.round(SL.h * 0.88) + 'px',
+    filter: 'brightness(.85)'
+  };
+  var dur = REDUCED ? 0 : 820;
+  state.animating = true;
+  var unfold = sleeveBtn.animate([
+    { left: sp.x+'px', top: sp.y+'px', width: sp.w+'px', height: sp.h+'px', filter:'brightness(.7)', offset:0 },
+    Object.assign(mid, { offset:0.5 }),
+    { left: SL.x+'px', top: SL.y+'px', width: SL.w+'px', height: SL.h+'px', filter:'brightness(1)', offset:1 }
+  ], { duration: dur, easing:'cubic-bezier(.3,.7,.2,1)', fill:'forwards' });
+
+  unfold.onfinish = function(){
+    if (token !== state.token) return;
+    sleeveBtn.style.left = SL.x+'px'; sleeveBtn.style.top = SL.y+'px';
+    sleeveBtn.style.width = SL.w+'px'; sleeveBtn.style.height = SL.h+'px';
+    sleeveBtn.style.filter = '';
+    unfold.cancel();
+
+    /* Disc slides 128px right from behind the sleeve (§7.2); tonearm fades in (§7.3) */
+    discBtn.style.opacity = '1'; discBtn.style.pointerEvents = 'auto';
+    var slide = discBtn.animate(
+      [{ transform:'translateX(0px)' }, { transform:'translateX(128px)' }],
+      { duration: REDUCED ? 0 : 800, easing:'cubic-bezier(.2,.8,.2,1)', fill:'forwards' });
+    slide.onfinish = function(){
+      if (token !== state.token) return;
+      discBtn.style.transform = 'translateX(128px)'; slide.cancel();
+      state.animating = false;
+    };
+    setTimeout(function(){ if (token === state.token) tonearmEl.classList.add('in'); }, REDUCED ? 0 : 300);
+  };
+
+  /* Title block + player rise in (§§7.4–7.5) */
+  requestAnimationFrame(function(){
+    $('titleBlock').classList.add('in');
+    $('player').classList.add('in');
+  });
+  if (wasOut && !autoplay) { /* direct swap stays paused unless driven by Play/Prev/Next (§8.5) */ }
+}
+
+function returnRecord(){
+  if (state.pulledIndex < 0) return;
+  var token = ++state.token;
+  var i = state.pulledIndex;
+  cancelRecordAnims();
+  stopAudio();
+  $('titleBlock').classList.remove('in');
+  $('player').classList.remove('in');
+  tonearmEl.classList.remove('in');
+
+  /* Vinyl retracts, then after 220ms the sleeve folds into its spine (§7.7) */
+  var retract = discBtn.animate(
+    [{ transform:'translateX(128px)', opacity:1 }, { transform:'translateX(0px)', opacity:0 }],
+    { duration: REDUCED ? 0 : 260, easing:'cubic-bezier(.2,.8,.2,1)', fill:'forwards' });
+  retract.onfinish = function(){ if (token === state.token){ retract.cancel(); discBtn.style.visibility='hidden'; discBtn.style.pointerEvents='none'; } };
+
+  setTimeout(function(){
+    if (token !== state.token) return;
+    var sp = layoutPos(spineEls[i]);
+    var fold = sleeveBtn.animate([
+      { left: SL.x+'px', top: SL.y+'px', width: SL.w+'px', height: SL.h+'px', filter:'brightness(1)' },
+      { left: sp.x+'px', top: sp.y+'px', width: sp.w+'px', height: sp.h+'px', filter:'brightness(.7)' }
+    ], { duration: REDUCED ? 0 : 520, easing:'cubic-bezier(.3,.7,.2,1)', fill:'forwards' });
+    fold.onfinish = function(){
+      if (token !== state.token) return;
+      fold.cancel();
+      hideRecordChrome();
+      sleeveBtn.style.filter = '';
+      state.pulledIndex = -1;
+      state.animating = false;
+      spineEls.forEach(function(s){ s.classList.remove('selected'); });
+      stageEl.classList.remove('record-out');
+      setToggle('wall');
+      setFocus(i);
+    };
+  }, REDUCED ? 0 : 220);
+}
+
+/* Prev/Next/playback stepping (§§7.6, 8.3–8.4) */
+function selectRecord(i, autoplay){
+  i = ((i % ALBUMS.length) + ALBUMS.length) % ALBUMS.length;
+  if (state.pulledIndex >= 0){
+    state.currentIndex = i;
+    pullRecord(i, autoplay);
+  } else {
+    state.currentIndex = i;
+    setFocus(i);
+  }
+}
+
+/* ================= Pointer: covers drag / wheel / click (spec §4) ================= */
+var drag = { on:false, startX:0, baseX:0, moved:0, total:0 };
+function rowTransformX(){
+  var m = /translateX\((-?[\d.]+)px\)/.exec(coversRow.style.transform || '');
+  return m ? parseFloat(m[1]) : 0;
+}
+coversRow.addEventListener('pointerdown', function(e){
+  if (state.pulledIndex >= 0) return;
+  drag.on = true; drag.moved = 0; drag.total = 0;
+  drag.startX = e.clientX; drag.baseX = rowTransformX();
+  coversRow.classList.add('dragging');
+  drag.pid = e.pointerId;
+});
+coversRow.addEventListener('pointermove', function(e){
+  if (!drag.on) return;
+  var dx = (e.clientX - drag.startX) / currentScale();
+  drag.total = dx;
+  if (Math.abs(dx) > 6 && !drag.moved){
+    drag.moved = 1;
+    /* Capture only once it is really a drag, so plain clicks still land on the cover button */
+    try { coversRow.setPointerCapture(drag.pid); } catch (err) {}
+  }
+  coversRow.style.transform = 'translateX(' + (drag.baseX + dx * 0.9) + 'px)';
+});
+function endDrag(){
+  if (!drag.on) return;
+  drag.on = false;
+  coversRow.classList.remove('dragging');
+  var steps = Math.round(Math.abs(drag.total) / 140);
+  if (steps > 0){
+    setFocus(state.focus + (drag.total < 0 ? steps : -steps));
+  } else {
+    snapRow(false);
+  }
+  setTimeout(function(){ drag.moved = 0; drag.total = 0; }, 0);
+}
+coversRow.addEventListener('pointerup', endDrag);
+coversRow.addEventListener('pointercancel', endDrag);
+
+coverEls.forEach(function(c, i){
+  c.addEventListener('click', function(){
+    if (drag.moved || Math.abs(drag.total) > 6) return; /* was a drag, not a click */
+    if (state.focus !== i) setFocus(i);
+    else if (state.pulledIndex < 0) pullRecord(i, false);
+  });
+});
+var wheelAcc = 0, wheelLockUntil = 0;
+$('coversViewport').addEventListener('wheel', function(e){
+  if (state.pulledIndex >= 0) return;
+  e.preventDefault();
+  var now = Date.now();
+  if (now < wheelLockUntil) return;
+  var d = (e.deltaY || 0) + (e.deltaX || 0);
+  if (e.deltaMode === 1) d *= 16;
+  wheelAcc += d;
+  if (Math.abs(wheelAcc) >= 50){
+    setFocus(state.focus + (wheelAcc > 0 ? 1 : -1));
+    wheelAcc = 0; wheelLockUntil = now + 300;
+  }
+}, { passive:false });
+
+/* ================= Shelf / sleeve / disc / toggle (spec §§6–7) ================= */
+spineEls.forEach(function(s, i){
+  s.addEventListener('click', function(){
+    if (state.pulledIndex === i) returnRecord();
+    else pullRecord(i, false);
+  });
+});
+sleeveBtn.addEventListener('click', returnRecord);
+discBtn.addEventListener('click', function(){ togglePlay(); });
+$('wallBtn').addEventListener('click', function(){ returnRecord(); });
+$('shelfBtn').addEventListener('click', function(){
+  if (state.pulledIndex < 0) pullRecord(state.focus, false);
+});
+
+/* ================= Player controls (spec §8.3) ================= */
+$('playBtn').addEventListener('click', togglePlay);
+$('prevBtn').addEventListener('click', function(){ selectRecord(state.currentIndex - 1, true); });
+$('nextBtn').addEventListener('click', function(){ selectRecord(state.currentIndex + 1, true); });
+
+var volEl = $('vol');
+function applyVolume(v){
+  state.volume = v;
+  audio.volume = v / 100;
+  volEl.value = String(v);
+  $('volVal').textContent = v + '%';
+  try { localStorage.setItem('rw-volume', String(v)); } catch (e) {}
+}
+volEl.addEventListener('input', function(){ applyVolume(parseInt(volEl.value, 10) || 0); });
+applyVolume(state.volume);
+
+/* Progress seek: click + drag (spec §8.3) */
+var progEl = $('progress');
+function seekFromEvent(e){
+  var r = progEl.getBoundingClientRect();
+  var ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+  if (isFinite(audio.duration) && audio.duration > 0){
+    audio.currentTime = ratio * audio.duration;
+  }
+  $('progressFill').style.width = (ratio * 100) + '%';
+  $('curTime').textContent = fmtTime(ratio * (audio.duration || 0));
+}
+progEl.addEventListener('pointerdown', function(e){
+  seeking = true;
+  progEl.setPointerCapture(e.pointerId);
+  seekFromEvent(e);
+});
+progEl.addEventListener('pointermove', function(e){ if (seeking) seekFromEvent(e); });
+progEl.addEventListener('pointerup', function(){ seeking = false; updateProgress(); });
+progEl.addEventListener('pointercancel', function(){ seeking = false; updateProgress(); });
+
+/* ================= Keyboard (spec §9) ================= */
+document.addEventListener('keydown', function(e){
+  var t = e.target;
+  var tag = (t && t.tagName) || '';
+  var inField = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (t && t.isContentEditable);
+  if (e.key === 'Escape'){
+    if (state.pulledIndex >= 0){ e.preventDefault(); returnRecord(); }
+    return;
+  }
+  if (inField) return;
+  if (t === progEl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')){
+    e.preventDefault();
+    if (isFinite(audio.duration) && audio.duration > 0){
+      audio.currentTime = Math.min(audio.duration, Math.max(0, audio.currentTime + (e.key === 'ArrowRight' ? 5 : -5)));
+      updateProgress();
+    }
+    return;
+  }
+  if (tag === 'BUTTON') return; /* native Space/Enter activation on focused buttons */
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){
+    e.preventDefault();
+    var dir = e.key === 'ArrowRight' ? 1 : -1;
+    if (state.pulledIndex >= 0){
+      var wasPlaying = !audio.paused && !audio.ended;
+      selectRecord(state.currentIndex + dir, wasPlaying);
+    } else {
+      setFocus(state.focus + dir);
+    }
+  } else if (e.key === ' ' || e.key === 'Spacebar'){
+    if (state.pulledIndex >= 0){ e.preventDefault(); togglePlay(); }
+  }
+});
+
+/* ================= Scale to viewport + compact mode (spec §2) ================= */
+function currentScale(){
+  return Math.max(window.innerWidth / ROOM_W, window.innerHeight / ROOM_H);
+}
+function fit(){
+  var s = currentScale();
+  stageEl.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+  /* visible wall width in canvas px */
+  var visW = window.innerWidth / s;
+  var left = (ROOM_W - visW) / 2, right = left + visW;
+  var wallVis = Math.max(0, Math.min(right, 1265) - Math.max(left, 240));
+  stageEl.classList.toggle('compact', wallVis < 700);
+}
+window.addEventListener('resize', fit);
+fit();
+
+/* ================= Assets probing & explicit report =================
+   The archives were not supplied, so every expected file is reported as
+   missing until it is actually found at the spec path. Nothing is faked. */
+var assetStatus = []; /* {path, kind:'audio'|'artwork', status:'missing'|'found'|'unverified'} */
+ALBUMS.forEach(function(a){
+  assetStatus.push({ path:a.audio, kind:'audio', status:'unverified' });
+  assetStatus.push({ path:a.art + '.jpg', kind:'artwork', status:'unverified' });
+});
+function renderAssets(){
+  var list = $('assetsList');
+  list.innerHTML = '';
+  var missing = 0;
+  assetStatus.forEach(function(r){
+    if (r.status !== 'found') missing++;
+    var row = document.createElement('div');
+    row.className = 'a-row';
+    var label = r.status === 'found' ? 'found' : (r.status === 'unverified' ? 'not verified' : 'missing');
+    var cls = r.status === 'found' ? 'st-found' : (r.status === 'unverified' ? 'st-unver' : 'st-missing');
+    row.innerHTML = '<span class="a-path">' + r.path + '</span><span class="' + cls + '">' + label + '</span>';
+    list.appendChild(row);
+  });
+  var pill = $('assetsPill'), txt = $('assetsPillText');
+  if (missing === 0){
+    pill.classList.add('all-found');
+    txt.textContent = 'All 14 assets found';
+  } else {
+    pill.classList.remove('all-found');
+    txt.textContent = 'Missing assets — ' + missing + ' of 14';
+  }
+  console.warn('[Record Wall] Asset check — ' + missing + ' of 14 supplied files are not present. ' +
+    'Expected at audio/ and artwork/ next to index.html. See ASSETS-MISSING.txt in the project root.');
+}
+renderAssets();
+
+function probeArtwork(i){
+  var a = ALBUMS[i];
+  (function tryExt(k){
+    if (k >= ART_EXTS.length){
+      var row = assetStatus.filter(function(r){ return r.path === a.art + '.jpg'; })[0];
+      if (row) row.status = 'missing';
+      renderAssets();
+      return;
+    }
+    var probe = new Image();
+    var src = a.art + '.' + ART_EXTS[k];
+    probe.onload = function(){
+      resolvedArt[i] = src;
+      var row = assetStatus.filter(function(r){ return r.path === a.art + '.jpg'; })[0];
+      if (row){ row.status = 'found'; row.path = src; }
+      applyArtwork(i);
+      renderAssets();
+    };
+    probe.onerror = function(){ tryExt(k + 1); };
+    probe.src = src;
+  })(0);
+}
+function probeAudio(i){
+  var a = ALBUMS[i];
+  var row = assetStatus.filter(function(r){ return r.path === a.audio; })[0];
+  if (!window.fetch){ row.status = 'unverified'; renderAssets(); return; }
+  fetch(a.audio, { method:'HEAD', cache:'no-store' }).then(function(res){
+    var ct = (res.headers.get('content-type') || '').toLowerCase();
+    row.status = (res.ok && (ct.indexOf('audio') >= 0 || ct.indexOf('octet-stream') >= 0 || ct.indexOf('mpeg') >= 0 || ct.indexOf('x-m4a') >= 0))
+      ? 'found' : 'missing';
+    renderAssets();
+  }).catch(function(){
+    /* file:// or offline server: cannot verify without loading — say so honestly */
+    row.status = (location.protocol === 'file:') ? 'unverified' : 'missing';
+    renderAssets();
+  });
+}
+ALBUMS.forEach(function(_, i){ probeArtwork(i); probeAudio(i); });
+$('assetsPill').addEventListener('click', function(){
+  var body = $('assetsBody');
+  var open = body.style.display !== 'none';
+  body.style.display = open ? 'none' : '';
+  $('assetsPill').setAttribute('aria-expanded', String(!open));
+});
+
+/* ================= Init ================= */
+setFocus(0, true);
+updateRecordUI(0);
+</script>
+</body>
+</html>

@@ -1,0 +1,724 @@
+# RECORD WALL — Personal Vinyl Collection
+
+Build a fully interactive, full-viewport vinyl music experience as a single self-contained HTML application using plain HTML, CSS and vanilla JavaScript, without external JavaScript libraries.
+
+The application represents a minimalist white living room with a smart music interface projected onto its back wall and a shelf containing seven vinyl records.
+
+The visitor can browse seven album covers, select a record, pull its sleeve out of the shelf, watch the vinyl slide out, and play the actual music from a local audio file.
+
+**IMPORTANT:** This is a real music player, not a music simulation. Use the supplied MP3/M4A audio files. Do not synthesize replacement songs or generate artificial melodies.
+
+Preserve the visual concept, room composition, coordinate system, animation style and interaction mechanics described below.
+
+---
+
+## 1. Fonts and design tokens
+
+- UI font: Manrope (400, 500, 600, 800) from Google Fonts; fallbacks "Helvetica Neue", Arial, sans-serif.
+- Mono font: JetBrains Mono (400, 500); fallbacks ui-monospace, Menlo, monospace.
+- Ink: `#17181c`.
+- Soft text: ink at 46% opacity.
+- Page fallback background: `#e9e9ec`.
+- Tooltip background: ink with white text.
+- Main easing: `cubic-bezier(.2, .8, .2, 1)`.
+- The page never scrolls. HTML and body use hidden overflow.
+- Text is not selectable, except where necessary for accessibility.
+
+## 2. Scene and coordinate system
+
+Use the original living-room photograph:
+
+`https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261130_090202_4d0fafbd-23da-4c57-9c79-70ab572912b6.png&w=2400&q=88`
+
+The room is a minimalist all-white interior:
+- Large blank back wall with a faint lilac tint.
+- Long low white ledge.
+- Grey felt lounge chair on chrome legs at lower left.
+- Round white coffee table with a small black box.
+- White sideboard with a black turntable on the right.
+
+The photograph is laid out on a fixed 1600 × 893 design canvas.
+
+Scale uniformly to cover the viewport and centre:
+
+`scale = max(viewport width / 1600, viewport height / 893)`
+
+All elements are positioned in canvas pixels so they remain locked to the photograph.
+
+Wall area: x 240–1265, y 62–640.
+
+Ledge: records stand with their feet at approximately y 669, from x 420 to x 1226.
+
+Responsive behaviour:
+- Crop the photograph at the sides on narrow or tall viewports.
+- Keep the interface within the visible wall with an 8 px inset.
+- Display only as many record spines as fit in the visible ledge.
+- Below 700 canvas pixels of visible wall, hide weather and bell elements, reduce the main title to 27 px, limit the title block to 58% width and simplify the player controls.
+
+The wall must ALWAYS remain white. Never change its colour when selecting, pulling or playing a record.
+
+## 3. Wall interface
+
+### Header
+
+Position 28 px from the wall sides and 22 px from its top.
+
+Left:
+- 34 px circular avatar using the original avatar image:
+`https://images.higgs.ai/?default=1&output=webp&url=https%3A%2F%2Fd8j0ntlcm91z4.cloudfront.net%2Fuser_38xzZboKViGWJOttwIXH07lWA1P%2Fhf_20261130_091142_4df1dac5-3f19-4814-8d95-b9e4deee83cf.png&w=160&q=88`
+- Name "Michael", 16 px, weight 500.
+- "⇥ Logout", 10 px, soft text.
+
+Right:
+- Thin outline cloud-and-sun icon.
+- "18°C" over "Little bit cloudy".
+- Live 24-hour clock in HH:MM format.
+- Current date beneath the clock.
+- Small bell icon separated by a 1 px vertical rule.
+
+### View toggle
+
+Centred at the top of the wall, 26 px down.
+
+Two-segment outlined control:
+- "Wall"
+- "Shelf"
+
+Use 9 px uppercase monospace.
+
+The active segment has an ink background and white text.
+
+"Wall" returns the currently selected record.
+
+"Shelf" pulls out the currently focused record.
+
+### Hint
+
+Centred above the record spines:
+
+"Pull a record from the shelf"
+
+9 px uppercase monospace, soft text.
+
+Hide this hint while a record is pulled out.
+
+## 4. Wall view — seven album covers
+
+Display exactly seven album covers in a horizontal strip.
+
+- Position 158 px below the wall's top.
+- Strip height: 250 px.
+- Cover size: 120 × 120 px.
+- Gap: 9 px.
+- Corner radius: 4 px.
+- Soft violet-tinted shadow: `0 14px 26px -14px`.
+
+The focused cover:
+- Scaled to 1.3×.
+- Gets 22 px extra margin on each side.
+- Sits exactly at the horizontal centre of the wall.
+- Displays a caption beneath it with artist, album title and year where applicable.
+
+Changing focus:
+- Row slides over 0.7 seconds.
+- Covers rescale over 0.6 seconds.
+- Initially focus the first album.
+
+Interactions:
+- Drag left or right.
+- Mouse wheel or trackpad.
+- Left and right arrow keys.
+- Click any cover to focus it.
+- Clicking the focused cover pulls that record.
+
+Use grab/grabbing cursors.
+
+When a record is pulled, the cover row fades out and drops 18 px.
+
+## 5. The seven vinyl records
+
+**IMPORTANT: Remove the original 44-record collection entirely.**
+
+There must be exactly seven records, corresponding to the seven supplied songs.
+
+Each record must have:
+- Its own original square album cover.
+- Its own coloured vinyl sleeve.
+- Its own narrow record spine.
+- A black vinyl disc with realistic grooves.
+- A coloured centre label matching the artwork.
+- Its own title and artist information.
+- Its own associated audio file.
+
+All seven records must be visible and interactive.
+
+### 5.1 Album 1 — Hotel California
+
+Artist: Eagles.
+
+Track: "Hotel California".
+
+Artwork direction:
+- Warm desert sunset.
+- Vintage highway atmosphere.
+- Palm trees and distant hotel silhouette.
+- Cinematic golden and dark amber colours.
+- Nostalgic classic-rock aesthetic.
+
+Spine colour: `#b88b45`.
+
+Audio file:
+
+`audio/01-hotel-california.m4a`
+
+### 5.2 Album 2 — In the Air Tonight
+
+Artist: Phil Collins.
+
+Track: "In the Air Tonight".
+
+Artwork direction:
+- Atmospheric dark blue environment.
+- Heavy clouds and rain.
+- Cinematic lighting.
+- Deep navy and muted blue colours.
+- Mysterious, emotional atmosphere.
+
+Spine colour: `#263b61`.
+
+Audio file:
+
+`audio/02-in-the-air-tonight.m4a`
+
+### 5.3 Album 3 — Another Day in Paradise
+
+Artist: Phil Collins.
+
+Track: "Another Day in Paradise".
+
+Artwork direction:
+- Cinematic urban environment.
+- Rainy city streets.
+- Reflection of lights on wet pavement.
+- Lonely silhouette.
+- Muted grey, blue and warm streetlight colours.
+
+Spine colour: `#78818b`.
+
+Audio file:
+
+`audio/03-another-day-in-paradise.m4a`
+
+### 5.4 Album 4 — Careless Whisper
+
+Artist: George Michael.
+
+Track: "Careless Whisper".
+
+Artwork direction:
+- Romantic 1980s aesthetic.
+- Elegant saxophone reference.
+- Deep red, black and muted gold.
+- Soft dramatic lighting.
+- Sophisticated nostalgic atmosphere.
+
+Spine colour: `#8b3038`.
+
+Audio file:
+
+`audio/04-careless-whisper.m4a`
+
+### 5.5 Album 5 — Nocturne No. 20
+
+Artist: Frédéric Chopin.
+
+Track: "Nocturne in C-sharp minor (No. 20)".
+
+Artwork direction:
+- Moonlit night.
+- Grand piano.
+- Deep blue and black surroundings.
+- Subtle moonlight.
+- Classical romantic atmosphere.
+- Elegant, restrained composition.
+
+Spine colour: `#303b67`.
+
+Audio file:
+
+`audio/05-chopin-nocturne-no20.m4a`
+
+### 5.6 Album 6 — Put Your Head on My Shoulder
+
+Artist: Paul Anka.
+
+Track: "Put Your Head on My Shoulder".
+
+Artwork direction:
+- Romantic 1950s atmosphere.
+- Cream and dusty pink colours.
+- Vintage photography aesthetic.
+- Soft warm lighting.
+- Elegant retro typography.
+
+Spine colour: `#d6b8a1`.
+
+Audio file:
+
+`audio/06-put-your-head-on-my-shoulder.mp3`
+
+### 5.7 Album 7 — Baby Come Back
+
+Artist: Player.
+
+Track: "Baby Come Back".
+
+Artwork direction:
+- 1970s soft-rock atmosphere.
+- Warm sunset.
+- Retro photography.
+- Muted orange, brown and golden colours.
+- Nostalgic vintage aesthetic.
+
+Spine colour: `#bd7545`.
+
+Audio file:
+
+`audio/07-baby-come-back.mp3`
+
+### 5.8 ### 5.8 Album artwork assets — ZIP archive
+
+The user will provide a separate ZIP archive containing exactly seven individual album cover images.
+
+The archive contains the original artwork assets prepared for the seven songs.
+
+IMPORTANT:
+- Extract the artwork ZIP archive before building the application.
+- Do not generate replacement artwork if the supplied images are available.
+- Do not replace, redraw, crop excessively, recolour or otherwise modify the original artwork.
+- Preserve the original image quality and aspect ratio.
+- Match each cover to its corresponding song using the filenames.
+- Use the same image consistently in the wall cover row, expanded sleeve, vinyl centre label, player thumbnail and shelf representation.
+- If the archive contains filenames that differ from the expected names, inspect the images and identify the correct correspondence.
+- If any artwork is missing or ambiguous, report the issue instead of silently substituting another image.
+
+The seven supplied images must be used as the official artwork assets for this personal collection.
+
+## 6. The shelf
+
+Display seven vinyl spines standing side by side on the white ledge.
+
+- Width: approximately 17.4 px each.
+- Gap: 0.9 px.
+- Heights varying deterministically between 101 and 111 px.
+- Each spine leans by a tiny fixed angle within ±0.85° around its foot.
+- Soft blurred contact shadow under the row.
+
+Each spine:
+- Uses its corresponding album colour.
+- Has a light highlight on the left edge.
+- Has a dark inner shadow on the right.
+- Has tiny rounded top corners.
+- Displays the album title vertically, bottom-to-top.
+- Uses Manrope 800, 6.6 px for the title.
+- Uses JetBrains Mono, 5.2 px for the artist.
+- Uses cream `#f6f3ec` on dark spines and ink on light spines, determined by luminance.
+- Includes a small circular record glyph at the foot.
+
+Hover or keyboard focus:
+- Lifts the spine by 12 px.
+- Displays a dark tooltip above it.
+- Tooltip contains title and artist.
+
+The selected spine stays raised 34 px and slightly darkened until the record is returned.
+
+All seven spines must correspond to the seven covers in exactly the same order.
+
+## 7. Pulling a record — Shelf view
+
+Triggered by clicking any spine, the focused cover or "Shelf".
+
+### 7.1 Sleeve animation
+
+The album sleeve is 260 × 260 px.
+
+Position:
+- 143 px below the wall's top.
+- Centred 30 px left of the wall's centre.
+
+Initially, the sleeve appears exactly over the clicked spine.
+
+It starts:
+- Squeezed to the spine's width and height.
+- Darkened to 70% brightness.
+
+Over 0.82 seconds, using `cubic-bezier(.3, .7, .2, 1)`, it rises and unfolds to full size.
+
+Pass through a midpoint where it is approximately one quarter of its final width but already most of its final height.
+
+### 7.2 Vinyl disc
+
+When the sleeve lands:
+
+A 236 px black disc slides 128 px to the right from behind the sleeve over 0.8 seconds.
+
+A little more than half of the disc should be visible.
+
+The vinyl must have:
+- Fine concentric grooves.
+- Subtle rotating sheen.
+- Realistic dark surface.
+- Coloured centre label matching the selected album.
+- Small centre spindle hole.
+
+### 7.3 Tonearm
+
+Fade in to the right of the disc.
+
+Include:
+- Round pivot.
+- Thin 112 px rod.
+- Small angled headshell.
+- Ink-coloured construction.
+
+Resting position: −8°.
+
+### 7.4 Album title block
+
+Position bottom-left of the wall above the spines.
+
+Rise 14 px while fading in.
+
+Display:
+- Artist in 9 px uppercase monospace.
+- Album title in Manrope 800, 44 px uppercase.
+- Line height 0.92.
+- Letter spacing −0.04em.
+- Additional metadata in 9 px monospace.
+
+Display only metadata that is known. Do not invent release years, grades or prices.
+
+### 7.5 Player card
+
+Position bottom-right of the wall.
+
+Width: 236 px.
+
+Style:
+- Frosted white.
+- 55% white background.
+- 10 px backdrop blur.
+- Hairline border.
+- Soft shadow.
+- 9 px corner radius.
+
+Include:
+- 40 px album cover thumbnail.
+- Song title and artist.
+- Playback progress bar.
+- Current playback time.
+- Total duration.
+- Four-bar equaliser.
+- Previous button.
+- Play/pause button.
+- Next button.
+- Volume control.
+
+The card must show the actual currently playing song.
+
+The wall itself must never change colour.
+
+### 7.6 Switching records
+
+Pulling another record while one is already out must swap directly.
+
+- Old spine drops back.
+- Previous playback stops.
+- New sleeve rises from its own spine.
+- New album information appears.
+- New audio source is prepared.
+
+Do not allow overlapping animations or duplicate playback.
+
+Previous/next record navigation and arrow keys must step through the seven records in shelf order.
+
+### 7.7 Putting the record back
+
+The user can:
+- Click the sleeve.
+- Press Escape.
+- Choose "Wall".
+
+The vinyl retracts.
+
+Text fades out.
+
+After 0.22 seconds, the sleeve folds back into its spine over 0.52 seconds.
+
+Then the cover row returns.
+
+Stop audio playback when the record is returned.
+
+---
+
+## 8. Real music playback — IMPORTANT
+
+This section replaces the original synthesised Web Audio music completely.
+
+**Do not generate artificial songs, melodies, arpeggios or substitute audio.**
+
+The application must play the seven supplied audio files.
+
+Use the native HTML5 Audio API.
+
+Each record has exactly one associated audio file.
+
+### 8.1### 8.1 Audio assets — ZIP archive
+
+The user will provide a separate ZIP archive containing the seven actual music recordings.
+
+The archive contains:
+- Five M4A audio files.
+- Two MP3 audio files.
+
+IMPORTANT:
+- Extract the audio ZIP archive before building the application.
+- Inspect the filenames and match each audio file to the correct song and artist.
+- Preserve the original audio files and their contents.
+- Do not convert, compress, edit, trim or replace the supplied recordings unless explicitly requested.
+- Do not use external music sources, streaming URLs, YouTube links or generated music.
+- Do not embed the audio files as Base64 inside the HTML document.
+
+After extraction, organise the files as follows:
+
+```text
+Record-Wall/
+│
+├── index.html
+│
+├── audio/
+│   ├── 01-hotel-california.m4a
+│   ├── 02-in-the-air-tonight.m4a
+│   ├── 03-another-day-in-paradise.m4a
+│   ├── 04-careless-whisper.m4a
+│   ├── 05-chopin-nocturne-no20.m4a
+│   ├── 06-put-your-head-on-my-shoulder.mp3
+│   └── 07-baby-come-back.mp3
+│
+└── artwork/
+    ├── 01-hotel-california
+    ├── 02-in-the-air-tonight
+    ├── 03-another-day-in-paradise
+    ├── 04-careless-whisper
+    ├── 05-chopin-nocturne-no20
+    ├── 06-put-your-head-on-my-shoulder
+    └── 07-baby-come-back
+```
+
+The artwork filenames should retain their original extensions.
+
+The directory structure above describes the required extracted project structure, not the ZIP archive filenames.
+
+### Audio-to-album matching
+
+1. Hotel California — Eagles.
+2. In the Air Tonight — Phil Collins.
+3. Another Day in Paradise — Phil Collins.
+4. Careless Whisper — George Michael.
+5. Nocturne in C-sharp minor (No. 20) — Frédéric Chopin.
+6. Put Your Head on My Shoulder — Paul Anka.
+7. Baby Come Back — Player.
+
+Use relative paths to load the extracted audio files.
+
+### Archive validation
+
+Before implementing playback:
+- Confirm that all seven audio files were extracted successfully.
+- Confirm that all seven artwork images were extracted successfully.
+- Verify that every song has exactly one corresponding cover.
+- Verify that every album has exactly one corresponding audio file.
+- Check that the browser supports the supplied audio formats.
+- Report missing, corrupted or unsupported files clearly.
+
+Do not silently skip missing assets or substitute unrelated files.
+
+The application must work with the extracted ZIP contents and the final HTML file.
+
+### 8.2 Track metadata
+
+Use this exact playlist:
+
+1. Hotel California — Eagles.
+2. In the Air Tonight — Phil Collins.
+3. Another Day in Paradise — Phil Collins.
+4. Careless Whisper — George Michael.
+5. Nocturne in C-sharp minor (No. 20) — Frédéric Chopin.
+6. Put Your Head on My Shoulder — Paul Anka.
+7. Baby Come Back — Player.
+
+### 8.3 Playback controls
+
+Implement fully functional controls:
+
+**Play**
+- Starts the selected audio file.
+- Changes the play icon to pause.
+- Starts vinyl rotation.
+- Moves the tonearm onto the record.
+
+**Pause**
+- Pauses the actual audio.
+- Changes the pause icon to play.
+- Stops vinyl rotation.
+- Returns the tonearm to its resting position.
+
+**Previous**
+- Plays the previous song.
+- Updates all displayed metadata.
+- Resets playback position.
+
+**Next**
+- Plays the next song.
+- Updates all displayed metadata.
+- Resets playback position.
+
+**Progress bar**
+- Displays actual playback progress.
+- Allows seeking by clicking or dragging.
+- Shows elapsed time and total duration.
+
+**Volume**
+- Include a working volume slider from 0 to 100%.
+- Update the HTML Audio volume in real time.
+- Remember the selected volume while switching songs.
+
+### 8.4 Automatic playback
+
+When a song finishes:
+- Automatically start the next song in the current seven-track collection.
+- Update the displayed title.
+- Update the progress bar.
+- Keep the selected record visually active.
+- Continue the vinyl animation without unnecessary interruptions.
+
+After the seventh song, stop playback and return to the beginning of the playlist.
+
+### 8.5 Audio state and synchronization
+
+Use a single audio player instance or a carefully managed audio controller.
+
+Maintain one source of truth for:
+- Current album index.
+- Current audio source.
+- Playback state.
+- Playback position.
+- Volume.
+- Loading state.
+
+Never allow two songs to play simultaneously.
+
+When switching records:
+1. Pause the previous audio.
+2. Reset its playback position.
+3. Load the new audio file.
+4. Update the album interface.
+5. Start the new song only after the user explicitly presses Play, unless the user is using the Next/Previous playback controls.
+
+Handle browser autoplay restrictions correctly. Audio should begin only after a real user interaction.
+
+### 8.6 Vinyl animation during playback
+
+When music starts:
+- Tonearm swings from −8° to +27° over 0.9 seconds.
+- Vinyl rotates one complete turn every 1.8 seconds.
+- Equaliser bars animate.
+- Play icon changes to pause.
+
+When music pauses:
+- Vinyl stops rotating.
+- Equaliser stops.
+- Tonearm returns to its resting position.
+
+When the song ends:
+- Apply the same pause/stop behaviour unless the next song starts automatically.
+
+The vinyl animation must correspond to the actual audio playback state, not simply to a button click.
+
+### 8.7 Optional audio effects
+
+Do not generate replacement music.
+
+A subtle vinyl crackle effect may be included as an optional separate audio effect, but it must:
+- Be independently controllable.
+- Never replace or interfere with the original song.
+- Be disabled by default.
+- Never be louder than the music.
+
+The supplied recording must remain the primary audio source.
+
+---
+
+## 9. Interaction and keyboard support
+
+Support:
+- Left/right arrows to navigate between albums.
+- Space to toggle playback when the player is active.
+- Escape to return the record.
+- Mouse drag to browse covers.
+- Mouse wheel and trackpad navigation.
+- Click to select and pull records.
+- Keyboard focus for all interactive elements.
+
+Prevent keyboard shortcuts from interfering with text inputs or the volume slider.
+
+All controls must be real functional buttons, not decorative elements.
+
+---
+
+## 10. Accessibility and motion
+
+- Use semantic HTML.
+- All record spines must be real buttons labelled "Title by Artist".
+- The disc must be labelled "Play record".
+- The sleeve must be labelled "Put the record back".
+- Provide visible keyboard focus.
+- Use appropriate ARIA labels for icon-only controls.
+- Respect `prefers-reduced-motion`.
+- With reduced motion enabled, all transitions and unfold animations become instant.
+- Do not rely on colour alone to communicate playback state.
+
+---
+
+## 11. Technical implementation requirements
+
+- Deliver one complete working `index.html`.
+- Use plain HTML, CSS and vanilla JavaScript.
+- No React, Vue, Angular or other frameworks.
+- No external JavaScript libraries.
+- Google Fonts are allowed.
+- Use CSS variables for design tokens.
+- Organise JavaScript into clear reusable functions.
+- Keep all seven album definitions in one structured data array.
+- Avoid duplicated event listeners.
+- Avoid unnecessary DOM rebuilding during playback.
+- Clean up event listeners and animation states when switching records.
+- Use `requestAnimationFrame` only where necessary.
+- Handle audio loading, decoding and playback errors.
+- Handle missing image assets gracefully.
+- Do not leave non-functional buttons or placeholder controls.
+- Ensure the application works when opened locally in a modern desktop browser.
+- Preserve the relative `audio/` folder structure.
+- Do not change the supplied audio files or their contents.
+
+### Final quality requirements
+
+The final result must feel like the original Record Wall concept shown in the reference video.
+
+It must not look like a generic music website or a standard HTML audio player.
+
+The experience should feel like interacting with a real physical vinyl collection in a minimalist living room.
+
+Prioritise:
+1. Visual fidelity to the reference concept.
+2. Smooth and realistic

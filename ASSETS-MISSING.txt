@@ -1,0 +1,42 @@
+RECORD WALL — MISSING ASSETS REPORT
+=====================================
+Date: 2026-12-14
+
+The task arrived WITHOUT the two promised ZIP archives:
+  * the archive with the seven real audio recordings, and
+  * the archive with the seven original album-cover images.
+
+Therefore NO audio or artwork files are present in this project.
+Nothing was generated or substituted in their place:
+  * playback uses only the HTML5 Audio API pointed at the paths below
+    and reports an error while a file is absent (no synthesised music);
+  * covers show a clearly labelled "ARTWORK MISSING" placeholder
+    while a cover file is absent.
+
+To finish the collection, extract the archives so the project looks
+like this (spec §8.1) and reload index.html:
+
+  index.html
+  audio/
+    01-hotel-california.m4a
+    02-in-the-air-tonight.m4a
+    03-another-day-in-paradise.m4a
+    04-careless-whisper.m4a
+    05-chopin-nocturne-no20.m4a
+    06-put-your-head-on-my-shoulder.mp3
+    07-baby-come-back.mp3
+  artwork/
+    01-hotel-california.<ext>
+    02-in-the-air-tonight.<ext>
+    03-another-day-in-paradise.<ext>
+    04-careless-whisper.<ext>
+    05-chopin-nocturne-no20.<ext>
+    06-put-your-head-on-my-shoulder.<ext>
+    07-baby-come-back.<ext>     (<ext> = jpg / jpeg / png / webp)
+
+For the Vite deployment the same files must also be placed in
+public/audio/ and public/artwork/ (identical names) so the build
+copies them into dist/audio/ and dist/artwork/.
+
+The same list is shown inside the app (top-left "Missing assets"
+panel) with a live found/missing status per file.
