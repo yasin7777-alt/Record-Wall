@@ -1,25 +1,25 @@
-import { defineConfig, loadEnv } from 'vite'
-import react from '@vitejs/plugin-react'
-import tailwindcss from '@tailwindcss/vite'
+import { defineConfig } from 'vite'
+import { copyFileSync, existsSync, mkdirSync, readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
 
-// https://vite.dev/config/
-export default defineConfig(async ({ mode }) => {
-  const plugins = [react(), tailwindcss()];
-  try {
-    // @ts-ignore
-    const m = await import('./.vite-source-tags.js');
-    plugins.push(m.sourceTags());
-  } catch {}
+// Packaging only. The app itself runs directly from index.html, without Vite.
+const folders = ['audio', 'artwork']
+function fileNames() {
+  return folders.filter(folder => existsSync(folder)).flatMap(folder => readdirSync(folder, { withFileTypes: true })
+    .filter(f => f.isFile() && /^0[1-7]-[a-z0-9-]+\.[a-z0-9]+$/i.test(f.name))
+    .map(f => folder + '/' + f.name))
+}
 
-  const env = loadEnv(mode, process.cwd(), ['VITE_', 'NEXT_PUBLIC_']);
-  const processEnvDefines: Record<string, string> = {};
-  for (const [key, value] of Object.entries(env)) {
-    processEnvDefines[`process.env.${key}`] = JSON.stringify(value);
-  }
-
-  return {
-    plugins,
-    envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
-    define: processEnvDefines,
-  };
+export default defineConfig({
+  plugins: [{
+    name: 'record-wall-folders',
+    transformIndexHtml(html) {
+      return html.replace('const packaged = null;', `const packaged = ${JSON.stringify(fileNames())};`)
+    },
+    writeBundle(output) {
+      const destination = output.dir || 'dist'
+      for (const folder of folders) mkdirSync(resolve(destination, folder), { recursive: true })
+      for (const file of fileNames()) copyFileSync(file, resolve(destination, file))
+    },
+  }],
 })
