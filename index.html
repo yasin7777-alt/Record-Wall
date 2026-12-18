@@ -295,73 +295,6 @@
     @media (prefers-reduced-motion: reduce) {
       body :where(*, *::before, *::after) { transition: none !important; animation: none !important; scroll-behavior: auto !important; }
     }
-  
-    /* Record Wall welcome screen */
-    #welcomeScreen {
-      position: fixed; inset: 0; z-index: 10000; overflow: hidden;
-      display: flex; flex-direction: column; justify-content: space-between;
-      padding: clamp(22px, 3.1vw, 54px) clamp(24px, 5vw, 88px);
-      color: #242323;
-      background:
-        linear-gradient(180deg, rgba(248,247,244,.18), rgba(248,247,244,.12)),
-        radial-gradient(ellipse at 76% 38%, rgba(255,255,255,.14), transparent 42%);
-      transition: opacity .85s cubic-bezier(.2,.8,.2,1), visibility .85s;
-    }
-    #welcomeScreen::before {
-      content: ''; position: absolute; z-index: 0; pointer-events: none;
-      width: min(43vw, 620px); aspect-ratio: 1; right: 13%; top: -12%;
-      border-radius: 50%;
-      background: repeating-radial-gradient(circle, transparent 0 13px, rgba(34,32,30,.075) 14px 16px, transparent 17px 22px);
-      opacity: .62; mix-blend-mode: multiply;
-    }
-    body.splash-active #wall, body.splash-active #signedOut { visibility: hidden !important; }
-    body.splash-active #welcomeScreen { opacity: 1; visibility: visible; }
-    body.splash-dismissed #welcomeScreen { opacity: 0; visibility: hidden; pointer-events: none; }
-    .welcome-top, .welcome-bottom { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-    .welcome-user { display: flex; align-items: center; gap: 12px; }
-    .welcome-user img { width: 38px; height: 38px; object-fit: cover; border-radius: 50%; box-shadow: 0 0 0 1px rgba(20,20,20,.14); }
-    .welcome-user strong { display: block; font-size: 13px; letter-spacing: .16em; font-weight: 700; }
-    .welcome-user span, .welcome-edition, .welcome-bottom { font: 500 9px/1.5 var(--mono); letter-spacing: .16em; }
-    .welcome-user span { display: block; margin-top: 4px; color: rgba(36,35,35,.54); letter-spacing: .12em; }
-    .welcome-edition, .welcome-bottom { color: rgba(36,35,35,.58); }
-    .welcome-center { position: absolute; z-index: 2; left: 50%; top: 47%; width: min(90vw, 900px); transform: translate(-50%,-50%); text-align: center; }
-    .welcome-kicker { margin: 0 0 16px; font: 500 10px/1.4 var(--mono); letter-spacing: .28em; color: rgba(36,35,35,.62); }
-    .welcome-center h1 { margin: 0; font: 400 clamp(42px, 7.5vw, 112px)/.98 var(--ui); letter-spacing: .13em; color: #242323; }
-    .welcome-rule { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 22px auto 28px; }
-    .welcome-rule span { width: clamp(30px, 6vw, 82px); height: 1px; background: rgba(36,35,35,.35); }
-    .welcome-rule p { font: 600 9px/1.4 var(--mono); letter-spacing: .28em; color: rgba(36,35,35,.7); }
-    #enterRoom { display: inline-flex; align-items: center; justify-content: center; gap: 18px; min-width: 190px; padding: 15px 26px; border: 1px solid rgba(36,35,35,.62); border-radius: 999px; color: #242323; background: rgba(255,255,255,.16); font: 700 10px/1 var(--mono); letter-spacing: .22em; transition: background .25s, color .25s, transform .25s; }
-    #enterRoom:hover { color: #fff; background: #242323; transform: translateY(-2px); }
-    #enterRoom span { font: 400 18px/0.7 var(--ui); letter-spacing: 0; }
-    .welcome-bottom { align-items: end; }
-    .welcome-status { display: inline-flex; align-items: center; gap: 9px; }
-    .welcome-status i { width: 5px; height: 5px; border-radius: 50%; background: #a67d45; box-shadow: 0 0 9px rgba(166,125,69,.5); }
-    #roomThemeControl { position: fixed; z-index: 10002; top: 76px; right: 28px; display: inline-flex; align-items: center; gap: 8px; padding: 9px 12px; border: 1px solid rgba(35,34,32,.25); border-radius: 999px; background: rgba(255,255,255,.62); color: #252421; backdrop-filter: blur(12px); font: 600 9px/1 var(--mono); letter-spacing: .12em; transition: background .25s, color .25s, border-color .25s; }
-    #roomThemeControl:hover { background: #242323; color: #fff; }
-    .theme-icon { font-size: 14px; line-height: .8; }
-    #room { transition: filter .7s ease; }
-    body[data-room-theme="dark"] #room { filter: brightness(.28) saturate(.72) contrast(1.08); }
-    body[data-room-theme="dark"] #roomThemeControl { color: #f3eee5; background: rgba(20,19,18,.72); border-color: rgba(238,224,202,.32); }
-    body[data-room-theme="dark"] #welcomeScreen { color: #f1e9dc; background: linear-gradient(180deg,rgba(12,12,12,.26),rgba(12,12,12,.22)), radial-gradient(ellipse at 77% 40%,rgba(197,137,73,.13),transparent 42%); }
-    body[data-room-theme="dark"] #welcomeScreen::before { background: repeating-radial-gradient(circle,transparent 0 13px,rgba(232,202,160,.12) 14px 16px,transparent 17px 22px); mix-blend-mode: screen; }
-    body[data-room-theme="dark"] .welcome-user span, body[data-room-theme="dark"] .welcome-edition, body[data-room-theme="dark"] .welcome-bottom, body[data-room-theme="dark"] .welcome-kicker, body[data-room-theme="dark"] .welcome-rule p { color: rgba(241,233,220,.65); }
-    body[data-room-theme="dark"] .welcome-center h1, body[data-room-theme="dark"] #enterRoom { color: #f1e9dc; }
-    body[data-room-theme="dark"] .welcome-rule span { background: rgba(241,233,220,.42); }
-    body[data-room-theme="dark"] #enterRoom { border-color: rgba(241,233,220,.6); background: rgba(0,0,0,.12); }
-    body[data-room-theme="dark"] #enterRoom:hover { color: #191714; background: #f1e9dc; }
-    body[data-room-theme="dark"] #wall { color: #f1e9dc; }
-    body[data-room-theme="dark"] .minor { color: rgba(241,233,220,.62); }
-    @media (max-width: 640px) {
-      #welcomeScreen { padding: 20px 20px 24px; }
-      .welcome-edition { display: none; }
-      .welcome-center { top: 48%; }
-      .welcome-center h1 { letter-spacing: .075em; }
-      .welcome-rule { gap: 9px; margin: 18px auto 24px; }
-      .welcome-rule p { font-size: 8px; letter-spacing: .16em; }
-      .welcome-bottom { font-size: 7px; letter-spacing: .1em; }
-      #roomThemeControl { top: 68px; right: 18px; }
-      #welcomeScreen::before { width: 80vw; right: -14%; top: 8%; }
-    }
   </style>
   <script data-arena-recording="true">(function(){
 "use strict";
@@ -387,31 +320,8 @@ loadRrweb();
 })();</script>
   <script data-arena-views="true">(function(){var isTop=false;try{isTop=window.self===window.top;}catch(e){}if(!isTop)return;window.__ARENA_META={generationId:"gpt-6.3-astra-max",tournamentId:"0cfd992a-afea-4bf9-b1d8-404ea7dbd0b2"};var payload={tournamentId:"0cfd992a-afea-4bf9-b1d8-404ea7dbd0b2",modelId:"gpt-6.3-astra-max"};try{var r=document.referrer;if(r){var u=new URL(r);payload.referrerDomain=u.hostname;}}catch(e){}try{var vid=null;try{vid=localStorage.getItem('arena_vid');}catch(e){}if(!vid){vid=typeof crypto!=="undefined"&&crypto.randomUUID?crypto.randomUUID():(Date.now().toString(36)+Math.random().toString(36).slice(2)).slice(0,32);try{localStorage.setItem('arena_vid',vid);}catch(e){}}if(vid)payload.viewerId=vid;}catch(e){}try{fetch("https://www.designarena.ai/api/agon/page-views",{"method":"POST","headers":{"Content-Type":"application/json"},"body":JSON.stringify(payload),"keepalive":true});}catch(e){}})();</script>
 </head>
-<body class="splash-active" data-room-theme="light">
-
-  <section id="welcomeScreen" aria-label="Welcome to Record Wall">
-    <div class="welcome-top">
-      <div class="welcome-user">
-        <img src="/avatar.jpg" alt="" width="38" height="38">
-        <div><strong>YASIN</strong><span>YOUR PERSONAL MUSIC SPACE</span></div>
-      </div>
-      <span class="welcome-edition">PRIVATE LISTENING LOUNGE&nbsp; — &nbsp;01</span>
-    </div>
-    <div class="welcome-center">
-      <p class="welcome-kicker">A SPACE MADE OF SOUND</p>
-      <h1>RECORD WALL</h1>
-      <div class="welcome-rule"><span></span><p>YOUR PERSONAL MUSIC SPACE</p><span></span></div>
-      <button id="enterRoom" type="button">ENTER ROOM <span aria-hidden="true">→</span></button>
-    </div>
-    <div class="welcome-bottom">
-      <span>SEVEN RECORDS · ONE PERSONAL SPACE</span>
-      <span class="welcome-status"><i></i> ROOM ON STANDBY</span>
-    </div>
-  </section>
-  <button id="roomThemeControl" type="button" aria-label="Switch room lighting">
-    <span class="theme-icon" aria-hidden="true">☼</span><span id="roomThemeLabel">LIGHT ROOM</span>
-  </button>
-\n  <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
+<body>
+  <svg width="0" height="0" style="position:absolute;width:0;height:0" aria-hidden="true">
     <defs>
       <symbol viewBox="0 0 24 24" id="i-info"><circle cx="12" cy="12" r="9.4"/><path d="M12 11v5.5M12 7.6v.5"/></symbol>
       <symbol viewBox="0 0 24 24" id="i-record"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="2.9"/><path d="M5 11a7.3 7.3 0 0 1 5-6M19 13a7.3 7.3 0 0 1-5 6"/></symbol>
@@ -1417,38 +1327,5 @@ DAMAGES, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
 FROM, OUT OF THE USE OR INABILITY TO USE THE FONT SOFTWARE OR FROM
 OTHER DEALINGS IN THE FONT SOFTWARE.
 -->
-
-  <script id="record-wall-welcome">
-    (() => {
-      const body = document.body;
-      const splash = document.getElementById('welcomeScreen');
-      const enter = document.getElementById('enterRoom');
-      const themeButton = document.getElementById('roomThemeControl');
-      const themeLabel = document.getElementById('roomThemeLabel');
-      const themeIcon = themeButton?.querySelector('.theme-icon');
-      const room = document.getElementById('room');
-      if (!splash || !enter || !themeButton) return;
-
-      let theme = 'light';
-      try { theme = localStorage.getItem('record-wall-room-theme') === 'dark' ? 'dark' : 'light'; } catch (_) {}
-      const applyTheme = () => {
-        body.dataset.roomTheme = theme;
-        if (themeLabel) themeLabel.textContent = theme === 'light' ? 'LIGHT ROOM' : 'DARK ROOM';
-        if (themeIcon) themeIcon.textContent = theme === 'light' ? '☼' : '☾';
-        themeButton.setAttribute('aria-label', theme === 'light' ? 'Switch to dark room' : 'Switch to light room');
-        try { localStorage.setItem('record-wall-room-theme', theme); } catch (_) {}
-      };
-      applyTheme();
-      themeButton.addEventListener('click', () => {
-        theme = theme === 'light' ? 'dark' : 'light';
-        applyTheme();
-      });
-      enter.addEventListener('click', () => {
-        body.classList.remove('splash-active');
-        body.classList.add('splash-dismissed');
-        enter.blur();
-      });
-    })();
-  </script>
-\n</body>
+</body>
 </html>
