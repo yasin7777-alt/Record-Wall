@@ -139,6 +139,8 @@
     #rack::before, #rack::after { content: ''; position: absolute; pointer-events: none; left: -8%; width: 116%; bottom: -5px; height: 10px; background: #231e3261; border-radius: 50%; filter: blur(6px); }
     #rack::after { bottom: -1px; left: 0; width: 100%; height: 4px; filter: blur(1.75px); background: #19141c73; }
     .spine { position: relative; display: block; flex: none; width: 17.4px; height: var(--height); transform-origin: 50% 100%; transform: translateY(0) rotate(var(--lean)); transition: transform .36s var(--ease); color: var(--print); z-index: 1; border-radius: 1.45px 1.45px .4px .4px; }
+    /* During the return, the sleeve passes underneath the shelf spines. */
+    [data-view="returning"] #deck { z-index: 2; }
     .spine::after { content: ''; position: absolute; inset: 0 -.45px -2px; }
     .binding { position: absolute; inset: 0; display: block; border-radius: inherit; background: linear-gradient(90deg,#0001,#fff4 7%,#fff1 15%,#0000 40%,#0000 66%,#0002 90%,#1c0c1d45),var(--stock); box-shadow: inset 0 .9px 1px #ffffff85, inset -1px 0 2px #0003, inset 0 -1px 1.4px #0003, 1.2px 1px 2px #11082135; transition: filter .26s, box-shadow .26s; }
         .binding .symbol { width: 8px; height: 8px; position: absolute; bottom: 3px; left: 4.7px; }
@@ -833,14 +835,15 @@
       const w=from.width/unit, h=from.height/unit;
       const transform = (x,y,sx,sy) => `translate(${x}px,${y}px) scale(${sx},${sy})`;
       return [
-        {transform:transform(dx,dy,w/260,h/260),filter:'brightness(.7)'},
-        {transform:transform(97.5+(dx+w*.5-130)*.54,dy*.34,.25,.82),filter:'brightness(.93)',offset:.5},
-        {transform:transform(0,0,1,1),filter:'brightness(1)'}
+        {transform:transform(dx,dy,w/260,h/260),filter:'brightness(.72)',opacity:1},
+        {transform:transform(dx*.58+97.5,dy*.48+18,Math.max(.12,w/260*.72),Math.max(.48,h/260*.78)),filter:'brightness(.94)',opacity:1,offset:.68},
+        {transform:transform(dx,dy,w/260,h/260),filter:'brightness(.82)',opacity:.98,offset:.88},
+        {transform:transform(0,0,1,1),filter:'brightness(1)',opacity:1}
       ];
     }
     function fly(frames,duration,delay,after) {
       if (motion.matches) { after(); return; }
-      const anim = casing.animate(frames,{duration,delay,fill:'both',easing:'cubic-bezier(.3,.7,.2,1)'});
+      const anim = casing.animate(frames,{duration,delay,fill:'both',easing:'cubic-bezier(.22,.78,.18,1)'});
       state.flight=anim;
       anim.onfinish=() => {
         if (state.flight!==anim) return;
@@ -887,7 +890,7 @@
       setView('returning');
       let frames=foldFrames(end,target).reverse();
       if (interrupted) frames=[foldFrames(start,target)[0],frames[2]];
-      fly(frames,520,interrupted?0:220,() => {
+      fly(frames,760,interrupted?0:120,() => {
         deck.hidden=true; setView('wall');
         if (keyboard) covers[state.index].focus({preventScroll:true});
         resumeChecks(); announce('Record returned. '+fullName(albums[state.index]));
