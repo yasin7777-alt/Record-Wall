@@ -83,12 +83,13 @@
     if (file.size > RecordLibrary.maxBytes) throw new Error('Файл больше 25 МБ. Выберите файл меньшего размера.');
     if (!file.size) throw new Error('Файл пуст. Выберите другой.');
   }
-  // A playable WAV or M4A renamed to .mp3 is still not an MP3. Look for a
-  // Layer III frame after the optional ID3v2 tag, then let the browser read it.
+  // Check the actual container signature, not just the filename. MP3 uses Layer III frames;
+  // M4A uses an ISO-BMFF ftyp box. The browser then validates that it can read the audio stream.
   async function hasMp3Frame(file) {
     const header = new Uint8Array(await file.slice(0,12).arrayBuffer());
     const signature = String.fromCharCode(...header);
-    if (/^(RIFF|OggS|fLaC)/.test(signature) || signature.slice(4,8) === 'ftyp') return false;
+    if (/^(RIFF|OggS|fLaC)/.test(signature)) return false;
+    if (signature.slice(4,8) === 'ftyp') return false;
     let start = 0;
     if (signature.startsWith('ID3')) {
       const length = header.slice(6,10).reduce((total,b) => total * 128 + (b & 127), 0);
@@ -118,8 +119,16 @@
     });
   }
   async function validateAudio(file, url) {
-    if (!/\.mp3$/i.test(file.name) || !(await hasMp3Frame(file))) {
-      throw new Error('Нужна песня в формате MP3. Проверьте формат файла.');
+    const ext = file.name.toLowerCase().match(/\.(mp3|m4a)$/)?.[1];
+    if (!ext) throw new Error('Поддерживаются только MP3 и M4A.');
+    if (ext === 'mp3' && !(await hasMp3Frame(file))) {
+      throw new Error('Файл с расширением MP3 не похож на MP3. Выберите корректный файл.');
+    }
+    if (ext === 'm4a') {
+      const header = new Uint8Array(await file.slice(0,12).arrayBuffer());
+      if (String.fromCharCode(...header.slice(4,8)) !== 'ftyp') {
+        throw new Error('Файл M4A имеет неверный формат. Выберите корректный файл.');
+      }
     }
     return durationOf(url);
   }
@@ -140,7 +149,7 @@
     if (audioURL) URL.revokeObjectURL(audioURL);
     audioURL = null; draft.audio = null;
     $('audioDrop').classList.remove('ready');
-    $('audioName').textContent = 'Выбрать MP3';
+    $('audioName').textContent = 'Выбрать MP3 или M4A';
     $('audioInfo').textContent = 'Или перетащите файл сюда · до 25 МБ';
     $('listen').disabled = seek.disabled = true;
     seek.value = 0; seek.style.setProperty('--percent','0%'); $('time').textContent = '0:00';
@@ -149,7 +158,7 @@
   function applyAudio(file, url, seconds) {
     audioURL = url; draft.audio = file;
     if (!draft.id) {
-      const parts = file.name.slice(0,-4).split(/\s+[-–—]\s+/);
+      const parts = file.name.replace(/\.(mp3|m4a)$/i, '').split(/\s+[-–—]\s+/);
       const by = parts.length > 1 ? parts.shift().trim() : '';
       const name = parts.join(' - ').trim();
       if (!title.value.trim() || title.value === automaticTitle) title.value = automaticTitle = name.slice(0,title.maxLength);
@@ -158,7 +167,7 @@
     if (title.value.trim()) error('title');
     $('audioDrop').classList.add('ready');
     $('audioName').textContent = file.name;
-    $('audioInfo').textContent = `MP3 · ${size(file)} · ${clock(seconds)} · Заменить`;
+    $('audioInfo').textContent = `${/\.m4a$/i.test(file.name) ? 'M4A' : 'MP3'} · ${size(file)} · ${clock(seconds)} · Заменить`;
     sample.src = url; seek.max = seconds;
     $('listen').disabled = seek.disabled = false; $('time').textContent = clock(seconds);
   }
@@ -261,7 +270,7 @@
     event.preventDefault();
     if (saving || pending.audio || pending.cover || $('fields').disabled) return;
     if (!draft.audio) {
-      if (!$('audioError').textContent) error('audio','Выберите MP3 до 25 МБ.');
+      if (!$('audioError').textContent) error('audio','Выберите MP3 или M4A до 25 МБ.');
       $('audioFile').focus(); return;
     }
     if (!title.value.trim()) { error('title','Укажите название песни.'); title.focus(); return; }
