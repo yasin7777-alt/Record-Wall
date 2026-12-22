@@ -70,7 +70,7 @@ const RecordLibrary = (() => {
   }
 
   function save({id, title, artist, audio, cover, automatic}) {
-    if (!title.trim() || !/\.mp3$/i.test(audio.name) || !audio.size || !cover.size ||
+    if (!title.trim() || !/\.(mp3|m4a)$/i.test(audio.name) || !audio.size || !cover.size ||
         audio.size > maxBytes || cover.size > maxBytes) throw new Error('Проверьте название и файлы.');
     const fields = {title, artist, audio, cover, automatic};
     return transaction('readwrite', (store, done) => {
