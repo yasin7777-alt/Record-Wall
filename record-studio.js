@@ -124,7 +124,7 @@
     if (ext === 'mp3' && !(await hasMp3Frame(file))) {
       throw new Error('Файл с расширением MP3 не похож на MP3. Выберите корректный файл.');
     }
-    if (ext === 'm4a') {
+    if (ext !== 'mp3') {
       const header = new Uint8Array(await file.slice(0,12).arrayBuffer());
       if (String.fromCharCode(...header.slice(4,8)) !== 'ftyp') {
         throw new Error('Файл M4A имеет неверный формат. Выберите корректный файл.');
